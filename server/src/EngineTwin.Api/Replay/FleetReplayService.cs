@@ -14,7 +14,7 @@ namespace EngineTwin.Api.Replay;
 /// The live loop (ADR-0017). At start it loads the C-MAPSS TEST set (ADR-0016), picks the staggered fleet
 /// (ADR-0019) with the other test engines as its reserve (ADR-0021) and publishes the opening state, all before the host begins serving, so GET /api/fleet never sees an
 /// empty fleet. Then, once per tick, it advances the <see cref="FleetSimulator"/> (one batched ONNX call), stores the
-/// result in <see cref="FleetState"/> and pushes a compact snapshot to every SignalR client.
+/// result in <see cref="FleetState"/> and pushes a compact snapshot, maintenance plan included (ADR-0034), to every SignalR client.
 ///
 /// Engines that join (all of them at start, a replacement after a swap) arrive with cycles 1..start-1 back-filled in
 /// one extra batched call (ADR-0024). That call goes to the untimed <see cref="OnnxRulPredictor"/>, so the latency
@@ -139,7 +139,7 @@ public sealed class FleetReplayService : BackgroundService
                     if (tick.Backfills.Count > 0)
                         _log.LogDebug("Back-filled {Rows} cycles for joining engines {Units}",
                             tick.Backfills.Sum(b => b.Points.Count), string.Join(",", tick.Backfills.Select(b => b.Unit)));
-                    await _hub.Clients.All.Snapshot(snapshot); // push the compact snapshot to every dashboard
+                    await _hub.Clients.All.Snapshot(snapshot); // push the snapshot (engines + maintenance plan) to every dashboard
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -155,10 +155,11 @@ public sealed class FleetReplayService : BackgroundService
         }
     }
 
-    // Maps and stores a tick; returns the snapshot DTO for broadcasting.
+    // Maps and stores a tick; returns the snapshot DTO for broadcasting. The planner options give the snapshot's
+    // maintenance block its margin and cycles-per-day (ADR-0034).
     private FleetSnapshotDto Publish(TickResult tick)
     {
-        var snapshot = FleetMapper.ToSnapshot(tick, _clock.Speed, _clock.Interval.TotalMilliseconds);
+        var snapshot = FleetMapper.ToSnapshot(tick, _clock.Speed, _clock.Interval.TotalMilliseconds, _planner.Options);
         _state.Publish(tick, snapshot);
         return snapshot;
     }

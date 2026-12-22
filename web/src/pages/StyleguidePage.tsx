@@ -24,7 +24,7 @@ import { StatusPill } from '../components/StatusPill'
 import { TimeRangePill } from '../components/TimeRangePill'
 import { cssVar } from '../lib/cssVar'
 import { formatAgo, formatCycles, formatMs, formatNumber } from '../lib/format'
-import { useFleetStore } from '../state/fleetStore'
+import { selectPlan, useFleetStore } from '../state/fleetStore'
 import { usePageHeader, type TimeRange } from '../state/uiStore'
 import { SAMPLE_CONNECTIONS, SAMPLE_KPIS, SAMPLE_TREND } from './sampleData'
 import { DashboardParts } from './styleguide/DashboardParts'
@@ -412,7 +412,7 @@ function LiveDataSection() {
   const snapshot = useFleetStore((s) => s.snapshot)
   const trend = useFleetStore((s) => s.trend)
   const events = useFleetStore((s) => s.events)
-  const maintenance = useFleetStore((s) => s.maintenance)
+  const plan = useFleetStore(selectPlan)
 
   // REST helpers: the model card (again after each reconnect), and the history of the first engine once the fleet is known.
   const [model, setModel] = useState<ModelCard | null>(null)
@@ -496,7 +496,7 @@ function LiveDataSection() {
               </ul>
             )}
             <p className="mt-auto text-caption text-ink-3">
-              Maintenance plan: {maintenance.plan ? `${maintenance.plan.items.length} items, fetched ${formatAgo(maintenance.fetchedAt ?? 0)}` : maintenance.error ?? 'loading'}
+              Maintenance plan: {plan ? `${plan.items.length} items, in the snapshot of tick ${plan.tick}` : 'waiting for the first snapshot'}
             </p>
           </GlassCard>
 

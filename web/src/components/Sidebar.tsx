@@ -5,7 +5,7 @@ import { motion } from 'framer-motion'
 import { Activity, Boxes, FileText, LayoutDashboard, Palette, Settings, Wrench, type LucideIcon } from 'lucide-react'
 import { NavLink } from 'react-router'
 import { cn } from '../lib/cn'
-import { useFleetStore } from '../state/fleetStore'
+import { selectPlan, useFleetStore } from '../state/fleetStore'
 import { LogoMark } from './LogoMark'
 
 interface NavItem {
@@ -16,12 +16,11 @@ interface NavItem {
   badge?: { count: number; label: string; tone: 'critical' | 'watch' }
 }
 
-// Badge sources. Fleet: engines Critical now (snapshot). Maintenance: Immediate + High items in the plan (polled).
+// Badge sources. Fleet: engines Critical now (snapshot). Maintenance: Immediate + High items in the plan, which rides in the snapshot (ADR-0034).
 function useBadges() {
   const critical = useFleetStore((s) => s.snapshot?.counts.critical ?? 0)
-  const urgent = useFleetStore(
-    (s) => s.maintenance.plan?.items.filter((i) => i.priority === 'Immediate' || i.priority === 'High').length ?? 0,
-  )
+  const plan = useFleetStore(selectPlan)
+  const urgent = plan?.items.filter((i) => i.priority === 'Immediate' || i.priority === 'High').length ?? 0
   return { critical, urgent }
 }
 

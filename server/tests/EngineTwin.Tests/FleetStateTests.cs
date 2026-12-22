@@ -1,5 +1,6 @@
 using EngineTwin.Api.Replay;
 using EngineTwin.Core.Fleet;
+using EngineTwin.Core.Maintenance;
 using EngineTwin.Tests.Support;
 using Microsoft.Extensions.Options;
 
@@ -14,7 +15,7 @@ public sealed class FleetStateTests
         new(Options.Create(new ReplayOptions { HistoryLength = historyLength }));
 
     private static void PublishTick(FleetState state, TickResult tick) =>
-        state.Publish(tick, FleetMapper.ToSnapshot(tick, 1.0, 750));
+        state.Publish(tick, FleetMapper.ToSnapshot(tick, 1.0, 750, new PlannerOptions()));
 
     [Fact]
     public void Before_the_first_publish_nothing_is_ready()

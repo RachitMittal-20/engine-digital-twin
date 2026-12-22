@@ -1,6 +1,7 @@
 using EngineTwin.Api.Inference;
 using EngineTwin.Api.Replay;
 using EngineTwin.Core.Fleet;
+using EngineTwin.Core.Maintenance;
 using EngineTwin.Tests.Support;
 using Microsoft.Extensions.Options;
 
@@ -115,7 +116,7 @@ public sealed class FleetBackfillTests
         var small = new FleetState(Options.Create(new ReplayOptions { HistoryLength = 10 }));
         var sim = FleetFixtures.Simulator([FleetFixtures.Slot(FleetFixtures.Trajectory(1, 100), 40)], new CountingPredictor());
         var opening = sim.Start(Now);
-        var snapshot = FleetMapper.ToSnapshot(opening, 1.0, 750);
+        var snapshot = FleetMapper.ToSnapshot(opening, 1.0, 750, new PlannerOptions());
 
         full.Publish(opening, snapshot);
         small.Publish(opening, snapshot);

@@ -18,7 +18,10 @@ export type SensorId = `s${number}`
 
 // ---- Live fleet (server/src/EngineTwin.Api/Replay/Dtos.cs) ---------------------------------------------------------
 
-/** SignalR "snapshot" message and GET /api/fleet: the current state only, never history (ADR-0018). */
+/**
+ * SignalR "snapshot" message and GET /api/fleet: the current state only, never history (ADR-0018), plus the maintenance
+ * plan of the same tick (ADR-0034), so the browser needs no request per tick.
+ */
 export interface FleetSnapshot {
   tick: number
   /** ISO 8601, UTC. */
@@ -30,6 +33,8 @@ export interface FleetSnapshot {
   engines: EngineSnapshot[]
   /** Service events of THIS tick only (ADR-0021). Usually empty. */
   events: ServiceEvent[]
+  /** The ranked service schedule of the engines running at this tick; maintenance.tick equals tick (ADR-0034). */
+  maintenance: MaintenancePlan
 }
 
 export interface StatusCounts {
@@ -140,7 +145,7 @@ export interface ServiceRecommendation {
   affectedDerived: ComponentId[]
 }
 
-/** GET /api/maintenance. */
+/** The snapshot's `maintenance` field, and the answer of GET /api/maintenance (used for the CSV export, ADR-0034). */
 export interface MaintenancePlan {
   tick: number
   time: string

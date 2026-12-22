@@ -10,7 +10,6 @@ import {
   appendHistories,
   appendTrend,
   mergeSeed,
-  planIsStale,
   toTrendPoint,
   type EngineHistories,
 } from './fleetReducers'
@@ -28,6 +27,8 @@ function snapshot(tick: number, engines: EngineSnapshot[], events: FleetSnapshot
     tick, time: new Date(Date.UTC(2026, 11, 23, 9, 0, tick)).toISOString(), speed: 1, tickIntervalMs: 750,
     counts: { healthy: engines.filter((e) => e.status === 'Healthy').length, watch: engines.filter((e) => e.status === 'Watch').length, critical: engines.filter((e) => e.status === 'Critical').length, serviced: engines.filter((e) => e.status === 'Serviced').length },
     engines, events,
+    // The plan rides in every snapshot (ADR-0034); these tests do not read it.
+    maintenance: { tick, time: new Date(Date.UTC(2026, 11, 23, 9, 0, tick)).toISOString(), safetyMarginCycles: 30, cyclesPerDay: 6, items: [] },
   }
 }
 
@@ -137,15 +138,5 @@ describe('mergeSeed', () => {
     const merged = mergeSeed(h, rest(1, 1, HISTORY_LENGTH + 9))
     expect(merged[1]?.cycles).toHaveLength(HISTORY_LENGTH)
     expect(merged[1]?.cycles.at(-1)).toBe(HISTORY_LENGTH + 10)
-  })
-})
-
-describe('planIsStale', () => {
-  it('asks for a plan once per tick, and again after a restart', () => {
-    expect(planIsStale(null, 5)).toBe(true) // nothing fetched yet
-    expect(planIsStale(5, 5)).toBe(false) // this tick's plan is in hand: no second request
-    expect(planIsStale(5, 6)).toBe(true) // the fleet moved on
-    expect(planIsStale(900, 3)).toBe(true) // the API restarted
-    expect(planIsStale(null, null)).toBe(false) // no snapshot yet
   })
 })

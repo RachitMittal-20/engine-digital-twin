@@ -18,7 +18,7 @@ import { Skeleton } from '../../components/Skeleton'
 import { cssVar } from '../../lib/cssVar'
 import { assignSlots, livePlan, rangeCycles, rulLines, statusMix } from '../../lib/fleetMetrics'
 import { formatNumber } from '../../lib/format'
-import { useFleetStore } from '../../state/fleetStore'
+import { selectPlan, useFleetStore } from '../../state/fleetStore'
 import { useUiStore } from '../../state/uiStore'
 
 type View = 'rul' | 'mix'
@@ -79,12 +79,11 @@ function PlotPlaceholder({ children }: { children: ReactNode }) {
 // ---- Top 3 RUL -------------------------------------------------------------------------------------------------
 
 function TopRulChart({ maxCycles }: { maxCycles: number }) {
-  const plan = useFleetStore((s) => s.maintenance.plan)
-  const planError = useFleetStore((s) => s.maintenance.error)
+  const plan = useFleetStore(selectPlan) // rides in the snapshot (ADR-0034)
   const histories = useFleetStore((s) => s.histories)
   const engines = useFleetStore((s) => s.snapshot?.engines)
 
-  // The top three RUNNING engines of the plan (livePlan skips any serviced since the last poll), as a new array only
+  // The top three RUNNING engines of the plan (livePlan skips any that are serviced), as a new array only
   // when the ids themselves change.
   const idsKey = livePlan(plan, engines)
     .slice(0, 3)
@@ -149,15 +148,7 @@ function TopRulChart({ maxCycles }: { maxCycles: number }) {
     return { option, table, description }
   }, [lines, slots, margin])
 
-  if (!plan) {
-    return planError ? (
-      <PlotPlaceholder>
-        <EmptyState icon={LineIcon} tone="error" title="The service plan did not load" description={`${planError}. It is requested again within 5 s.`} />
-      </PlotPlaceholder>
-    ) : (
-      <Skeleton className="w-full" style={{ height: PLOT_HEIGHT }} />
-    )
-  }
+  if (!plan) return <Skeleton className="w-full" style={{ height: PLOT_HEIGHT }} /> // no snapshot yet
   if (!chart) {
     return (
       <PlotPlaceholder>

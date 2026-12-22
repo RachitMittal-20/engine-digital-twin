@@ -2,13 +2,13 @@ using System.Text.Json;
 
 namespace EngineTwin.Api.Replay;
 
-// Wire shapes of the live API (ADR-0018). Plain records with string statuses, so the JSON needs no enum converters
-// and the TypeScript client (step 6+) can mirror them one to one. Built from Core types by FleetMapper.
+// Wire shapes of the live API (ADR-0018, ADR-0034). Plain records with string statuses, so the JSON needs no enum converters
+// and the TypeScript client (web/src/api/types.ts) can mirror them one to one. Built from Core types by FleetMapper.
 // Property names go out in camelCase (the ASP.NET Core and SignalR default).
 
 /// <summary>
 /// The compact message pushed to every dashboard each tick (SignalR "snapshot") and returned by GET /api/fleet.
-/// It holds the CURRENT state only, never history (ADR-0018).
+/// It holds the CURRENT state only, never history (ADR-0018), plus the maintenance plan of the same tick (ADR-0034).
 /// </summary>
 /// <param name="Tick">0 for the opening state, then 1, 2, ...</param>
 /// <param name="Time">Server time of the tick (UTC).</param>
@@ -17,6 +17,9 @@ namespace EngineTwin.Api.Replay;
 /// <param name="Counts">Engines per status, so the dashboard header needs no counting.</param>
 /// <param name="Engines">One entry per engine, in engine-id order.</param>
 /// <param name="Events">Service events of THIS tick only: an engine finished and another took its slot (ADR-0021). Empty on most ticks.</param>
+/// <param name="Maintenance">The ranked service schedule of the engines running at this tick, the same object as GET /api/maintenance
+/// (so its Tick and Time repeat the snapshot's). About 6 kB for 20 engines, which is why it travels with the snapshot: the
+/// browser then needs no request per tick (ADR-0034).</param>
 public sealed record FleetSnapshotDto(
     long Tick,
     DateTimeOffset Time,
@@ -24,7 +27,8 @@ public sealed record FleetSnapshotDto(
     double TickIntervalMs,
     StatusCountsDto Counts,
     IReadOnlyList<EngineSnapshotDto> Engines,
-    IReadOnlyList<ServiceEventDto> Events);
+    IReadOnlyList<ServiceEventDto> Events,
+    MaintenanceDto Maintenance);
 
 /// <summary>
 /// "Engine <see cref="EngineId"/> was serviced; engine <see cref="ReplacedBy"/> took its place" (ADR-0021). Pushed once, in
@@ -93,7 +97,7 @@ public sealed record SensorDriftDto(string Sensor, string Symbol, double Weight,
 /// <summary>An anomaly that is still active.</summary>
 public sealed record ActiveAnomalyDto(string Sensor, string Symbol, string Component, IReadOnlyList<string> Components, int FirstCycle, int Cycle, double Z);
 
-/// <summary>One line of the maintenance schedule (GET /api/maintenance, and inside an engine detail).</summary>
+/// <summary>One line of the maintenance schedule (inside the snapshot, GET /api/maintenance, and inside an engine detail).</summary>
 public sealed record ServiceRecommendationDto(
     int Rank,
     int EngineId,
@@ -109,7 +113,10 @@ public sealed record ServiceRecommendationDto(
     string Reason,
     IReadOnlyList<string> AffectedDerived);
 
-/// <summary>GET /api/maintenance: the ranked schedule of the engines currently running.</summary>
+/// <summary>
+/// The ranked schedule of the engines currently running. Pushed inside every snapshot (<see cref="FleetSnapshotDto.Maintenance"/>,
+/// ADR-0034) and served on its own by GET /api/maintenance, which the Maintenance page's CSV export and the tests use.
+/// </summary>
 public sealed record MaintenanceDto(long Tick, DateTimeOffset Time, int SafetyMarginCycles, double CyclesPerDay, IReadOnlyList<ServiceRecommendationDto> Items);
 
 /// <summary>

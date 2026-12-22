@@ -1,7 +1,7 @@
 # ADR-0018: A compact snapshot is pushed every tick; history is sent only on request
 
 - **Date:** 2026-12-22
-- **Status:** Superseded by ADR-0024 (in part: history now starts at cycle 1 and 500 cycles are kept, not 200)
+- **Status:** Superseded by ADR-0024 (in part: history now starts at cycle 1 and 500 cycles are kept, not 200) and by ADR-0034 (in part: the maintenance plan is now inside the snapshot, which is about 10.9 KB, not 4.5 KB)
 
 ## Context
 The dashboard needs two kinds of data. The fleet table and the 3D twin need the current state of all 20 engines, updated every tick (750 ms by default, as fast as 37.5 ms at 20x). The charts need the last up to 200 cycles of one engine at a time: RUL against truth, health, and a few chosen sensors. The data volume of these two differs by orders of magnitude, and the push channel (SignalR) reaches every connected browser.

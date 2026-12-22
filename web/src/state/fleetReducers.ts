@@ -163,14 +163,3 @@ export function mergeSeed(histories: EngineHistories, history: EngineHistory): E
     }),
   }
 }
-
-// ---- Maintenance plan freshness (step 7 review) ---------------------------------------------------------------------
-
-/**
- * Whether the plan should be fetched again: the snapshot has moved to a tick the stored plan does not describe. A
- * plan from a higher tick than the snapshot (the API restarted) is stale too. Called by fleetStore after every
- * snapshot, so the plan is requested at most once per tick and the priority table never mixes two ticks (ADR-0030).
- */
-export function planIsStale(planTick: number | null, snapshotTick: number | null): boolean {
-  return snapshotTick !== null && planTick !== snapshotTick
-}

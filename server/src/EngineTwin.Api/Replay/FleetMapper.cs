@@ -19,8 +19,12 @@ public static class FleetMapper
     /// <summary>"Healthy", "Watch", "Critical", or "Serviced" for an engine waiting to restart.</summary>
     public static string StatusOf(EngineState e) => e.Phase == EnginePhase.Serviced ? "Serviced" : e.Assessment.Status.ToString();
 
-    /// <summary>The compact per-tick message. <paramref name="speed"/> and <paramref name="tickIntervalMs"/> describe the clock at publish time.</summary>
-    public static FleetSnapshotDto ToSnapshot(TickResult tick, double speed, double tickIntervalMs)
+    /// <summary>
+    /// The per-tick message: current state plus the maintenance plan of the same tick (ADR-0034).
+    /// <paramref name="speed"/> and <paramref name="tickIntervalMs"/> describe the clock at publish time;
+    /// <paramref name="planner"/> supplies the margin and cycles-per-day that go with the plan.
+    /// </summary>
+    public static FleetSnapshotDto ToSnapshot(TickResult tick, double speed, double tickIntervalMs, PlannerOptions planner)
     {
         var engines = tick.Engines.Select(ToSnapshot).ToArray();
         var counts = new StatusCountsDto(
@@ -31,8 +35,15 @@ public static class FleetMapper
         var events = tick.Events
             .Select(x => new ServiceEventDto("Serviced", x.ServicedUnit, x.ServicedCycle, x.ReplacementUnit, x.ReplacementStartCycle))
             .ToArray();
-        return new FleetSnapshotDto(tick.Tick, tick.Time, speed, Round(tickIntervalMs, 1), counts, engines, events);
+        return new FleetSnapshotDto(tick.Tick, tick.Time, speed, Round(tickIntervalMs, 1), counts, engines, events, ToMaintenance(tick, planner));
     }
+
+    /// <summary>
+    /// The ranked schedule of one tick. The snapshot embeds it (ADR-0034) and GET /api/maintenance returns it, so
+    /// both always agree on the shape and the rounding.
+    /// </summary>
+    public static MaintenanceDto ToMaintenance(TickResult tick, PlannerOptions planner) =>
+        new(tick.Tick, tick.Time, planner.SafetyMarginCycles, planner.CyclesPerDay, tick.Plan.Select(ToDto).ToArray());
 
     private static EngineSnapshotDto ToSnapshot(EngineState e)
     {

@@ -41,12 +41,31 @@ public sealed class FleetApiTests(FleetApiFactory factory) : IClassFixture<Fleet
     [Fact]
     public async Task Fleet_snapshot_stays_small()
     {
-        // ADR-0018: the per-tick message is current state only. 20 engines must stay far below 16 KB.
+        // ADR-0018 kept the per-tick message to current state only (about 4.5 KB for 20 engines); ADR-0034 added the
+        // maintenance plan (about 6 KB more). 20 engines must stay below 16 KB with both.
         using var client = factory.CreateClient();
 
         var bytes = await client.GetByteArrayAsync("/api/fleet", Ct);
 
         Assert.InRange(bytes.Length, 1, 16 * 1024);
+    }
+
+    [Fact]
+    public async Task Fleet_snapshot_carries_the_plan_of_its_own_tick()
+    {
+        // ADR-0034: the browser takes the plan from the snapshot, so the two must describe the same tick and the same engines.
+        using var client = factory.CreateClient();
+
+        var fleet = await client.GetFromJsonAsync<FleetSnapshotDto>("/api/fleet", Ct);
+
+        Assert.NotNull(fleet);
+        Assert.Equal(fleet.Tick, fleet.Maintenance.Tick);
+        Assert.Equal(fleet.Time, fleet.Maintenance.Time);
+        Assert.Equal(30, fleet.Maintenance.SafetyMarginCycles); // ADR-0015
+        Assert.NotEmpty(fleet.Maintenance.Items);
+        Assert.Equal(Enumerable.Range(1, fleet.Maintenance.Items.Count), fleet.Maintenance.Items.Select(i => i.Rank));
+        var running = fleet.Engines.Where(e => e.Status != "Serviced").Select(e => e.Id).ToHashSet();
+        Assert.All(fleet.Maintenance.Items, i => Assert.Contains(i.EngineId, running)); // no engine that already left the fleet
     }
 
     [Fact]
@@ -123,6 +142,7 @@ public sealed class FleetApiTests(FleetApiFactory factory) : IClassFixture<Fleet
     [Fact]
     public async Task Maintenance_lists_running_engines_ranked_by_priority()
     {
+        // The REST endpoint stays after ADR-0034 (the browser reads the snapshot): the CSV export and these tests use it.
         using var client = factory.CreateClient();
 
         var plan = await client.GetFromJsonAsync<MaintenanceDto>("/api/maintenance", Ct);

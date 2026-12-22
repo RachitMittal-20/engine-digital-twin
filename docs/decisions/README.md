@@ -21,7 +21,7 @@ This folder holds the architecture decision records (ADRs) for Engine Digital Tw
 | [0015](0015-root-cause-vs-derived-and-30-cycle-margin.md) | Root-cause vs derived components; 30-cycle safety margin | Step 3 follow-up | Accepted |
 | [0016](0016-replay-the-test-set.md) | Replay the FD003 test set, not the training set | Step 4 | Accepted |
 | [0017](0017-tick-and-batch-prediction.md) | One tick loop, one batched ONNX call per tick, speed changes the interval | Step 4 | Superseded by ADR-0021 (in part) |
-| [0018](0018-snapshot-vs-history-payload.md) | Compact snapshot pushed every tick; history only on request | Step 4 | Superseded by ADR-0024 (in part) |
+| [0018](0018-snapshot-vs-history-payload.md) | Compact snapshot pushed every tick; history only on request | Step 4 | Superseded by ADR-0024 (in part) and ADR-0034 (in part) |
 | [0019](0019-staggered-fleet-staging.md) | Stage the opening fleet from true-RUL targets, with a minimum runway | Step 4 | Superseded by ADR-0021 (in part) |
 | [0020](0020-openapi-swagger-and-dev-cors.md) | OpenAPI and Swagger UI, and CORS, in Development only | Step 4 | Accepted |
 | [0021](0021-rotate-in-a-fresh-engine-when-one-finishes.md) | Rotate in a fresh test engine when one finishes; aim for the emptiest ladder rung | Step 4 follow-up | Accepted |
@@ -29,11 +29,12 @@ This folder holds the architecture decision records (ADRs) for Engine Digital Tw
 | [0023](0023-questpdf-for-engine-reports.md) | QuestPDF (Community licence) for the engine report, with charts drawn as SVG | Step 5 | Accepted |
 | [0024](0024-backfill-history-when-an-engine-joins.md) | Back-fill an engine's history from cycle 1 when it joins, in one batched call; keep 500 cycles | Step 5 follow-up | Accepted |
 | [0025](0025-echarts-for-dashboard-charts.md) | ECharts (modular import) for dashboard charts | Step 6 | Accepted |
-| [0026](0026-zustand-store-shape.md) | Two Zustand stores: live fleet (owns the SignalR connection) and UI | Step 6 | Superseded by ADR-0030 (in part) |
+| [0026](0026-zustand-store-shape.md) | Two Zustand stores: live fleet (owns the SignalR connection) and UI | Step 6 | Superseded by ADR-0030 (in part) and ADR-0034 (in part) |
 | [0027](0027-ibm-plex-sans-and-mono.md) | IBM Plex Sans for the UI and IBM Plex Mono for numbers, self-hosted | Step 6 | Accepted |
 | [0028](0028-strong-glows-with-a-scrim-under-glass.md) | Doubled page glows, with a dark scrim under glass and lighter inks so text stays AA | Step 6 | Accepted |
 | [0029](0029-overview-hero-chart-top3-rul-and-status-mix.md) | Overview hero chart: predicted RUL of the top 3 priority engines on "cycles before now", with a status-mix toggle | Step 7 | Accepted |
-| [0030](0030-per-engine-history-cache-and-honest-windows.md) | Per-engine history cache in the fleet store; plan fetched once per tick; fleet trend stays client-built with honest window captions | Step 7 | Accepted |
+| [0030](0030-per-engine-history-cache-and-honest-windows.md) | Per-engine history cache in the fleet store; plan fetched once per tick; fleet trend stays client-built with honest window captions | Step 7 | Superseded by ADR-0034 (in part) |
 | [0031](0031-root-cause-worst-heat-ramp-and-components-endpoint.md) | "Worst component" means worst root cause; degradation in two groups; one-hue heat ramp; GET /api/components | Step 7 | Accepted |
 | [0032](0032-motion-count-up-and-fade-in.md) | Motion on live pages: count-up and a one-time fade-in, off under reduced motion, no layout shift | Step 7 | Accepted |
 | [0033](0033-drop-backdrop-blur-from-glass.md) | Drop the backdrop blur from glass cards; count-up frames written to the DOM, not React state | Step 7 | Accepted |
+| [0034](0034-maintenance-plan-in-the-snapshot.md) | The maintenance plan travels inside every SignalR snapshot; the browser stops polling /api/maintenance | Step 8 (pre-work) | Accepted |

@@ -129,6 +129,8 @@ Measured by running the API (`dotnet run -c Release`, `ASPNETCORE_ENVIRONMENT=De
 
 Speed 20 packs ticks closer together than the default 750 ms, so the latency above may differ slightly at speed 1. The sizes are uncompressed JSON as served by Kestrel.
 
+**Since ADR-0034 the snapshot also carries the maintenance plan, so the snapshot size in the table above is out of date: see "Snapshot with the maintenance plan" below.** The other rows still hold.
+
 ## Fleet rotation: status mix over 500 ticks (ADR-0021, 2026-12-22)
 
 Measured by `RealFleetTests.After_500_ticks_the_status_mix_is_in_the_same_range_as_at_tick_0` (needs `data/raw/`, skipped in CI) on macOS arm64, .NET SDK 10.0.405, ONNX Runtime 1.32.0: the real FD003 test set, the shipped model, every option at its default, no I/O or timer (the simulator is ticked directly, so this is 500 cycles, not 500 x 750 ms). One run, deterministic: the staging has no randomness.
@@ -263,3 +265,22 @@ What changed visually when the blur went: two screenshots of the same frozen pag
 Earlier runs, kept for the record but not comparable with the tables above:
 - A first blur-on run, load not recorded: Overview 29.9 and Fleet 28.1 fps at 1x, 17.5 and 13.3 fps at 20x. The dev server gave similar numbers.
 - The count-up change was measured at 20x with the blur off, under load averages of about 10 to 28: Overview 43.8 and Fleet 26.9 fps before, 37.0 and 30.2 after. At that load the effect cannot be separated from noise. ADR-0033 keeps the change because it removes work by construction.
+
+## Snapshot with the maintenance plan (ADR-0034, 2026-12-23)
+
+Measured by running the built API (`dotnet build -c Release`, then `EngineTwin.Api.dll` with `ASPNETCORE_ENVIRONMENT=Development`) on a Mac with an Apple M1 (macOS arm64), .NET SDK 10.0.405, against the real FD003 test set, default settings (1x, a 750 ms tick). Sizes are `curl -w "%{size_download}"` of the uncompressed JSON body as served by Kestrel; each of the 20 reads was taken about 0.8 s apart, so they fall on different ticks. **One run on one machine. The sizes are the REST bodies of `/api/fleet` and `/api/maintenance`; the SignalR message was not measured on a socket (it carries the same JSON plus a few bytes of framing).**
+
+| What | Result | Source |
+|---|---|---|
+| Fleet snapshot with the plan, 20 engines (what SignalR now pushes each tick): min / median / max over 20 reads | 10,734 / 10,944 / 11,314 B | `GET /api/fleet` |
+| The plan alone, 20 lines: min / median / max over 20 reads | 6,136 / 6,247 / 6,374 B | `GET /api/maintenance` |
+| Snapshot before ADR-0034, for comparison (earlier run, step 4, two reads, not repeated) | 4,476 to 4,704 B | the step 4 table above |
+| Limit asserted by `Fleet_snapshot_stays_small` | 16,384 B (unchanged) | `FleetApiTests` |
+| Size per engine at the largest read, and the fleet size at which that limit would be reached | 566 B per engine, about 29 engines | arithmetic from the rows above |
+| Requests to `/api/maintenance` made by the Overview page in 12 s of live replay (headless Chromium, Vite dev server, one load) | 0 | throwaway script that counted request paths; not kept in the repo |
+| Per-tick inference latency in the same run | p50 0.53 ms, p95 0.985 ms | `GET /api/model` → `inference` (a few dozen ticks only) |
+
+What this does and does not show:
+- The poll it replaces fetched the same plan (about 6.2 to 6.4 KB) once per tick, so the bytes per tick are about the same; the saving is the request, and the plan now always belongs to the tick of the engines beside it. That the old build requested the plan once per tick follows from the code (`planIsStale`, ADR-0030); it was not counted again in a browser for this entry.
+- Rule of thumb at 20x (a 37.5 ms tick): about 27 messages a second times about 10.9 KB is about 290 KB/s per connected browser. This is arithmetic, not a measured transfer rate.
+- The extra cost of mapping the plan on the server each tick was not timed on its own.

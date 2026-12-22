@@ -70,7 +70,10 @@ export function getHistory(id: number, options: { sensors?: SensorId[]; last?: n
   return request<EngineHistory>(`/api/engines/${id}/history${suffix}`, { signal })
 }
 
-/** GET /api/maintenance: the ranked service schedule. Not pushed by the hub (ADR-0018), so the store polls it. */
+/**
+ * GET /api/maintenance: the ranked service schedule. The browser does not poll it: the plan arrives inside every
+ * snapshot (ADR-0034, read it with selectPlan). It is kept for a one-off read, the Maintenance page's CSV export.
+ */
 export const getMaintenance = (signal?: AbortSignal) => request<MaintenancePlan>('/api/maintenance', { signal })
 
 /** GET /api/model: model contract, metrics.json and live inference latency. */

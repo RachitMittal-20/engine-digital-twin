@@ -1,7 +1,7 @@
 # ADR-0030: Per-engine history cache in the fleet store; plan fetched once per tick; fleet trend stays client-built with honest window captions
 
 - **Date:** 2026-12-23
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0034 (in part: the plan is no longer fetched once per tick; it arrives inside the snapshot. The per-engine history cache, the honest captions and `livePlan`/`priorityRows` still stand)
 
 ## Context
 ADR-0026 kept only a fleet-level `trend` in the browser and said per-engine history would be requested on demand. Step 7 needs per-engine series in two places:

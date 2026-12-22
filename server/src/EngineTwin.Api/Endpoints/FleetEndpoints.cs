@@ -13,7 +13,8 @@ namespace EngineTwin.Api.Endpoints;
 /// <summary>
 /// The REST surface under /api (minimal API, one group). It only reads <see cref="FleetState"/> and the latency
 /// tracker, apart from POST /api/replay/speed, which changes the <see cref="ReplayClock"/>. Mapped in Program.cs.
-/// Payload shapes are in Replay/Dtos.cs; why the snapshot is small and history is separate: ADR-0018.
+/// Payload shapes are in Replay/Dtos.cs; why the snapshot is small and history is separate: ADR-0018; why the
+/// maintenance plan rides in the snapshot: ADR-0034.
 /// </summary>
 public static class FleetEndpoints
 {
@@ -22,13 +23,13 @@ public static class FleetEndpoints
     {
         var api = app.MapGroup("/api").WithTags("Fleet");
 
-        // GET /api/fleet: the same message the hub pushes each tick, with the live clock values.
+        // GET /api/fleet: the same message the hub pushes each tick (maintenance plan included, ADR-0034), with the live clock values.
         api.MapGet("/fleet", Results<Ok<FleetSnapshotDto>, ProblemHttpResult> (FleetState state, ReplayClock clock) =>
                 state.Snapshot is { } s
                     ? TypedResults.Ok(s with { Speed = clock.Speed, TickIntervalMs = Math.Round(clock.Interval.TotalMilliseconds, 1) })
                     : NotReady())
             .WithName("GetFleet")
-            .WithSummary("Latest fleet snapshot: one entry per engine, current state only.");
+            .WithSummary("Latest fleet snapshot: one entry per engine plus the maintenance plan of the same tick.");
 
         // GET /api/engines/{id}: the full detail of one engine (component sensors, active anomalies, its schedule line).
         api.MapGet("/engines/{id:int}", Results<Ok<EngineDetailDto>, NotFound<string>> (int id, FleetState state, ComponentMap map) =>
@@ -53,15 +54,14 @@ public static class FleetEndpoints
             .WithName("GetEngineHistory")
             .WithSummary("Recent cycles of one engine: RUL, true RUL, health and the requested sensors (s1..s21).");
 
-        // GET /api/maintenance: the ranked service schedule of the engines that are running.
+        // GET /api/maintenance: the ranked service schedule of the engines that are running. The browser no longer polls it
+        // (the plan is in every snapshot, ADR-0034); it stays for the Maintenance page's CSV export and for the tests.
         api.MapGet("/maintenance", Results<Ok<MaintenanceDto>, ProblemHttpResult> (FleetState state, MaintenancePlanner planner) =>
                 state.Latest is { } t
-                    ? TypedResults.Ok(new MaintenanceDto(
-                        t.Tick, t.Time, planner.Options.SafetyMarginCycles, planner.Options.CyclesPerDay,
-                        t.Plan.Select(FleetMapper.ToDto).ToArray()))
+                    ? TypedResults.Ok(FleetMapper.ToMaintenance(t, planner.Options))
                     : NotReady())
             .WithName("GetMaintenance")
-            .WithSummary("Ranked maintenance schedule (priority first). Serviced engines are not listed.");
+            .WithSummary("Ranked maintenance schedule (priority first); the same object as the snapshot's maintenance field. Serviced engines are not listed.");
 
         // GET /api/model: the model card: file contract, metrics.json as written by training, live inference latency.
         api.MapGet("/model", (FeatureSpec spec, MetricsDocument metrics, LatencyTracker latency, HealthScorer scorer,
