@@ -25,3 +25,5 @@ This folder holds the architecture decision records (ADRs) for Engine Digital Tw
 | [0019](0019-staggered-fleet-staging.md) | Stage the opening fleet from true-RUL targets, with a minimum runway | Step 4 | Superseded by ADR-0021 (in part) |
 | [0020](0020-openapi-swagger-and-dev-cors.md) | OpenAPI and Swagger UI, and CORS, in Development only | Step 4 | Accepted |
 | [0021](0021-rotate-in-a-fresh-engine-when-one-finishes.md) | Rotate in a fresh test engine when one finishes; aim for the emptiest ladder rung | Step 4 follow-up | Accepted |
+| [0022](0022-troubleshooting-decision-trees-in-json.md) | Troubleshooting trees as a JSON data file with a generic walker and a fixed rule vocabulary | Step 5 | Accepted |
+| [0023](0023-questpdf-for-engine-reports.md) | QuestPDF (Community licence) for the engine report, with charts drawn as SVG | Step 5 | Accepted |

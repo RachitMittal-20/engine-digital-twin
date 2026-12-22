@@ -2,15 +2,19 @@ using EngineTwin.Api.Config;
 using EngineTwin.Api.Endpoints;
 using EngineTwin.Api.Inference;
 using EngineTwin.Api.Replay;
+using EngineTwin.Api.Reports;
+using EngineTwin.Api.Troubleshooting;
 using EngineTwin.Core.Features;
 using EngineTwin.Core.Fleet;
 using EngineTwin.Core.Health;
 using EngineTwin.Core.Maintenance;
 using EngineTwin.Core.Models;
 using EngineTwin.Core.Prediction;
+using EngineTwin.Core.Troubleshooting;
 
 // Entry point of the ASP.NET Core minimal API. Step 2 wired the model, step 3 the health/anomaly/planner logic from Core.
-// Step 4 (this file) adds the live part: the replay service, the SignalR hub at /hubs/fleet and the REST endpoints.
+// Step 4 added the live part: the replay service, the SignalR hub at /hubs/fleet and the REST endpoints.
+// Step 5 (this file) adds guided troubleshooting (/api/troubleshoot) and the PDF report (/api/engines/{id}/report.pdf).
 var builder = WebApplication.CreateBuilder(args);
 
 // Load the artifacts once at startup (from <output>/artifacts/, copied there by the csproj). Loading here,
@@ -22,6 +26,11 @@ var spec = FeatureSpecLoader.Load(paths.SpecPath);
 // so a typo in components.json stops startup instead of producing silent wrong colours on the twin.
 var componentMapPath = ComponentMapLoader.ResolvePath(builder.Configuration[ComponentMapLoader.ConfigKey]);
 var componentMap = ComponentMapLoader.Load(componentMapPath, spec);
+
+// The illustrative troubleshooting trees (ADR-0022), validated against the component map right now: a typo in a
+// sensor id, a dangling "yes"/"no" target or a loop stops startup instead of breaking a session later.
+var troubleshootingPath = TroubleshootingLoader.ResolvePath(builder.Configuration[TroubleshootingLoader.ConfigKey]);
+var troubleshooting = TroubleshootingLoader.Load(troubleshootingPath, componentMap);
 
 // Rule settings: defaults live in the Core options records (ADR-0012..0014); appsettings may override them.
 var anomalyOptions = builder.Configuration.GetSection("Anomaly").Get<AnomalyOptions>() ?? new AnomalyOptions();
@@ -56,6 +65,12 @@ builder.Services.AddSingleton(sp => MetricsDocument.Load(           // ml/artifa
     sp.GetRequiredService<ArtifactPaths>(), sp.GetRequiredService<ILoggerFactory>().CreateLogger("Metrics")));
 builder.Services.AddHostedService<FleetReplayService>();
 
+// ---- Step 5: guided troubleshooting and PDF reports ------------------------------------------------------------------
+builder.Services.AddSingleton(troubleshooting);                     // the validated decision trees (Core)
+builder.Services.AddSingleton<TroubleshootingSessionStore>();       // in-memory sessions, swept by age and count
+ReportLicense.EnsureCommunity();                                    // QuestPDF Community licence; terms in Reports/ReportLicense.cs
+builder.Services.AddSingleton<EngineReportBuilder>();               // lays out the one-engine PDF
+
 builder.Services.AddSignalR();                                      // hub: /hubs/fleet (mapped below)
 
 // OpenAPI document (ADR-0020). Served and browsable in Development only.
@@ -81,6 +96,7 @@ var app = builder.Build();
 var predictor = app.Services.GetRequiredService<OnnxRulPredictor>();
 app.Logger.LogInformation("Loaded {Model} ({Type}, {Count} features) from {Path}",
     spec.Model.File, spec.Model.Type, spec.FeatureCount, predictor.ModelPath);
+app.Logger.LogInformation("Loaded troubleshooting trees ({Trees} trees) from {Path}", Enum.GetValues<EngineComponent>().Length, troubleshootingPath);
 app.Logger.LogInformation("Loaded component map ({Components} components, {Sensors} sensors) from {Path}",
     componentMap.Components.Count, componentMap.Sensors.Count, componentMapPath);
 
@@ -105,6 +121,8 @@ app.MapGet("/health", (FeatureSpec s, FeatureBuilder fb, ComponentMap map) => Re
 })).WithTags("Health");
 
 app.MapFleetApi();                                                  // /api/... (Endpoints/FleetEndpoints.cs)
+app.MapTroubleshootApi();                                           // /api/troubleshoot/... (Endpoints/TroubleshootEndpoints.cs)
+app.MapReportApi();                                                 // /api/engines/{id}/report.pdf (Endpoints/ReportEndpoints.cs)
 app.MapHub<FleetHub>("/hubs/fleet");                                // live snapshots (Replay/FleetHub.cs)
 
 app.Run();

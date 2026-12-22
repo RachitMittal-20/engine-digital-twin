@@ -147,3 +147,16 @@ dotnet test --solution server/EngineTwin.sln -c Release --output Detailed --show
 
 Engines swapped in 500 ticks: 276. Engines left in the reserve: 78. Design runs that were rejected (same harness, throwaway test, not kept): a replacement that inherits the old slot's target had 2 Healthy / 5 Watch / 13 Critical at tick 500 and 5 / 2 / 13 at tick 1000; the gap-filling rule without lifting unreachable rungs averaged 6.38 / 3.74 / 9.89 over 500 ticks (Healthy 3 to 10, Watch 0 to 9, Critical 6 to 15).
 
+## PDF report and troubleshooting endpoints (step 5, 2026-12-22)
+
+Measured by running the API (`dotnet run -c Release`, `ASPNETCORE_ENVIRONMENT=Development`) on a Mac with an Apple M1 (macOS arm64), .NET SDK 10.0.405, QuestPDF 2026.9.2, against the real FD003 test set, then calling the endpoints with `curl -w "%{time_total}"` on localhost. **One run on one machine, five requests; not a load test, and not repeated on Windows.** The report was for one engine with 90 history points (Critical, 3 active anomalies, in the maintenance plan).
+
+| What | Result | Source |
+|---|---|---|
+| `GET /api/engines/14/report.pdf`: first request / next four | 13.4 ms / 7.4 to 9.0 ms | `curl` `time_total` |
+| Size of that report, one A4 page | 79,069 bytes | `curl` `size_download` |
+| Size of the sample file written to `docs/img/sample-report.pdf` (engine 14 at cycle 159, a different request) | 78,989 bytes | `ls -l` |
+| `GET /api/troubleshoot/14/{component}` for each of the 7 components | 0.6 to 1.2 ms each | `curl` `time_total`, one call each |
+| Steps in the shipped troubleshooting file | 59 nodes: 31 decision (24 with an auto rule, 7 for the technician) and 28 leaves | counted from `Data/troubleshooting.json` |
+| HPC session for engine 98 at cycle 165 (Critical): steps answered by data | 3 of 4 (T30 +2.3 std, P30 -3.9, Ps30 +4.0); the fourth, a borescope check, waits for the technician | `GET /api/troubleshoot/98/Hpc` |
+

@@ -1,0 +1,555 @@
+{
+  "about": "Decision trees for guided troubleshooting, one per engine component (Fan, Lpc, Hpc, Combustor, Hpt, Lpt, Nozzle). ILLUSTRATIVE generic steps for a simulated turbofan, written for this demo: they are NOT an OEM maintenance procedure and must not be used on a real engine (docs/decisions/0022-troubleshooting-decision-trees-in-json.md). A decision node asks a check (check), says why it matters (why), what is typically seen if this part is the problem (expected) and where yes/no lead. A leaf gives the recommended action and its urgency (Monitor, Inspect, Service). A node with an 'auto' rule is answered from the engine's live sensor data when the session starts, so the technician only answers what the data cannot: SensorAbove/SensorBelow/SensorShifted compare a sensor's smoothed z-score (in standard deviations of the engine's own healthy baseline, ADR-0012) with 'threshold'; AnomalyActive asks the anomaly detector; ComponentNotHealthy reads the indicative component health (ADR-0011, ADR-0013). Thresholds are illustrative (2.0 std), not tuned values. Loaded by EngineTwin.Api.Config.TroubleshootingLoader and validated by EngineTwin.Core.Troubleshooting.TroubleshootingEngine.Create.",
+  "disclaimer": "Illustrative only: these steps are generic guidance for a simulated turbofan, not an OEM procedure and not safe to use on a real engine. Links between sensors and parts are an indicative heuristic.",
+  "trees": [
+    {
+      "component": "Fan",
+      "title": "Fan: speed and bypass checks",
+      "start": "fan-1",
+      "nodes": [
+        {
+          "id": "fan-1",
+          "check": "Is fan speed (Nf, s8) away from its own baseline?",
+          "why": "Fan wear or damage changes how much work the fan does at a given power setting, which shows first in fan speed.",
+          "expected": "Nf reads noticeably above or below the engine's healthy early-life level.",
+          "auto": {
+            "kind": "SensorShifted",
+            "sensor": "s8",
+            "threshold": 2.0
+          },
+          "yes": "fan-2",
+          "no": "fan-4"
+        },
+        {
+          "id": "fan-2",
+          "check": "Is corrected fan speed (NRf, s13) away from its baseline too?",
+          "why": "Corrected speed removes the effect of inlet conditions. If both speeds moved, the change is not an inlet or instrument artefact.",
+          "expected": "NRf moves together with Nf.",
+          "auto": {
+            "kind": "SensorShifted",
+            "sensor": "s13",
+            "threshold": 2.0
+          },
+          "yes": "fan-3",
+          "no": "fan-leaf-instrument"
+        },
+        {
+          "id": "fan-3",
+          "check": "Is the bypass ratio (BPR, s15) away from its baseline?",
+          "why": "A fan that moves less air changes the split between the bypass duct and the core.",
+          "expected": "BPR shifted in the same period as the speed change.",
+          "auto": {
+            "kind": "SensorShifted",
+            "sensor": "s15",
+            "threshold": 2.0
+          },
+          "yes": "fan-5",
+          "no": "fan-5"
+        },
+        {
+          "id": "fan-4",
+          "check": "Is there an active anomaly on corrected fan speed (NRf, s13)?",
+          "why": "A persistent excursion of a single signal is a weaker hint than a speed shift, but it is worth one more look before closing the check.",
+          "expected": "The anomaly detector has flagged NRf for several consecutive cycles.",
+          "auto": {
+            "kind": "AnomalyActive",
+            "sensor": "s13"
+          },
+          "yes": "fan-2",
+          "no": "fan-leaf-monitor"
+        },
+        {
+          "id": "fan-5",
+          "check": "Does a visual or borescope inspection of the fan blades show damage, erosion, deposits or foreign-object marks?",
+          "why": "Sensor drift suggests a fault but cannot show it. A look at the blades confirms or rules out damage.",
+          "expected": "Leading-edge wear, nicks, tip rub marks or deposits on the blades.",
+          "yes": "fan-leaf-service",
+          "no": "fan-leaf-inspect"
+        },
+        {
+          "id": "fan-leaf-service",
+          "action": "Plan a fan blade repair or replacement and check the fan balance afterwards. Record the findings against this engine.",
+          "urgency": "Service"
+        },
+        {
+          "id": "fan-leaf-inspect",
+          "action": "Nothing visible, but the signals moved. Schedule a fan balance and tip-clearance check at the next opportunity and keep trending Nf and NRf.",
+          "urgency": "Inspect"
+        },
+        {
+          "id": "fan-leaf-instrument",
+          "action": "Cross-check the reading with a second source (another probe or a ground test). The data moved but the other signs of a fault are missing, so a sensor or harness fault is as likely as a mechanical one. Replace or recalibrate the sensor if it disagrees.",
+          "urgency": "Inspect"
+        },
+        {
+          "id": "fan-leaf-monitor",
+          "action": "Nothing in the data points at this part. Keep monitoring its trend and look at the other components.",
+          "urgency": "Monitor"
+        }
+      ]
+    },
+    {
+      "component": "Lpc",
+      "title": "Low-pressure compressor (booster): outlet temperature checks",
+      "start": "lpc-1",
+      "nodes": [
+        {
+          "id": "lpc-1",
+          "check": "Is the LPC outlet temperature (T24, s2) above its own baseline?",
+          "why": "A booster that is fouled or worn compresses less efficiently, so the air leaves hotter for the same pressure rise.",
+          "expected": "T24 reads above the engine's healthy early-life level.",
+          "auto": {
+            "kind": "SensorAbove",
+            "sensor": "s2",
+            "threshold": 2.0
+          },
+          "yes": "lpc-2",
+          "no": "lpc-4"
+        },
+        {
+          "id": "lpc-2",
+          "check": "Is the HPC outlet temperature (T30, s3) above its baseline as well?",
+          "why": "If the rise carries through to T30, the cause may sit upstream (fan or booster) or in the core, not in the booster alone.",
+          "expected": "T30 rises after T24, by a similar or larger amount.",
+          "auto": {
+            "kind": "SensorAbove",
+            "sensor": "s3",
+            "threshold": 2.0
+          },
+          "yes": "lpc-leaf-upstream",
+          "no": "lpc-3"
+        },
+        {
+          "id": "lpc-3",
+          "check": "Does a borescope inspection of the LPC stages show fouling, blade erosion or damage?",
+          "why": "The temperature rise is only an indication. The stages themselves show the cause.",
+          "expected": "Deposits on the blades, eroded leading edges or tip rub marks.",
+          "yes": "lpc-leaf-service",
+          "no": "lpc-leaf-inspect"
+        },
+        {
+          "id": "lpc-4",
+          "check": "Is there an active anomaly on T24 (s2)?",
+          "why": "A short excursion that has not yet become a shift is still worth noting.",
+          "expected": "The anomaly detector has flagged T24 for several consecutive cycles.",
+          "auto": {
+            "kind": "AnomalyActive",
+            "sensor": "s2"
+          },
+          "yes": "lpc-3",
+          "no": "lpc-leaf-monitor"
+        },
+        {
+          "id": "lpc-leaf-service",
+          "action": "Plan a booster wash or blade repair, depending on what the borescope showed. Record the findings against this engine.",
+          "urgency": "Service"
+        },
+        {
+          "id": "lpc-leaf-inspect",
+          "action": "No visible damage. Check the T24 probe and its wiring, and trend T24 for the next cycles.",
+          "urgency": "Inspect"
+        },
+        {
+          "id": "lpc-leaf-upstream",
+          "action": "The temperature rise continues through the core. Inspect the fan and the HPC first, then return to the booster.",
+          "urgency": "Inspect"
+        },
+        {
+          "id": "lpc-leaf-monitor",
+          "action": "Nothing in the data points at this part. Keep monitoring its trend and look at the other components.",
+          "urgency": "Monitor"
+        }
+      ]
+    },
+    {
+      "component": "Hpc",
+      "title": "High-pressure compressor: temperature, pressure and bleed checks",
+      "start": "hpc-1",
+      "nodes": [
+        {
+          "id": "hpc-1",
+          "check": "Is the HPC outlet temperature (T30, s3) above its own baseline?",
+          "why": "A compressor that has lost efficiency needs more work for the same pressure ratio, so the air leaves hotter.",
+          "expected": "T30 reads above the engine's healthy early-life level.",
+          "auto": {
+            "kind": "SensorAbove",
+            "sensor": "s3",
+            "threshold": 2.0
+          },
+          "yes": "hpc-2",
+          "no": "hpc-5"
+        },
+        {
+          "id": "hpc-2",
+          "check": "Is the HPC outlet pressure (P30, s7) below its baseline?",
+          "why": "Lost efficiency and flow capacity show as less pressure delivered by the compressor.",
+          "expected": "P30 reads below the healthy level.",
+          "auto": {
+            "kind": "SensorBelow",
+            "sensor": "s7",
+            "threshold": 2.0
+          },
+          "yes": "hpc-3",
+          "no": "hpc-4"
+        },
+        {
+          "id": "hpc-3",
+          "check": "Is the HPC outlet static pressure (Ps30, s11) away from its baseline?",
+          "why": "A second pressure signal that moves the same way makes a single faulty pressure sensor unlikely.",
+          "expected": "Ps30 shifted in the same period as P30.",
+          "auto": {
+            "kind": "SensorShifted",
+            "sensor": "s11",
+            "threshold": 2.0
+          },
+          "yes": "hpc-6",
+          "no": "hpc-4"
+        },
+        {
+          "id": "hpc-4",
+          "check": "Is the bleed enthalpy signal (htBleed, s17) away from its baseline?",
+          "why": "A leaking bleed or a stuck bleed valve can mimic or add to compressor loss.",
+          "expected": "htBleed shifted, with no matching shift in the pressure signals.",
+          "auto": {
+            "kind": "SensorShifted",
+            "sensor": "s17",
+            "threshold": 2.0
+          },
+          "yes": "hpc-leaf-bleed",
+          "no": "hpc-6"
+        },
+        {
+          "id": "hpc-5",
+          "check": "Does the indicative health of the HPC already read Watch or Critical?",
+          "why": "The component score combines several sensors, so it can flag a pattern that no single check reaches the threshold for.",
+          "expected": "HPC health below 70 on the dashboard.",
+          "auto": {
+            "kind": "ComponentNotHealthy",
+            "component": "Hpc"
+          },
+          "yes": "hpc-2",
+          "no": "hpc-leaf-monitor"
+        },
+        {
+          "id": "hpc-6",
+          "check": "Does a borescope inspection of the HPC show blade tip erosion, coating loss, fouling or rub marks?",
+          "why": "The signals say where to look. The borescope shows whether blades or seals are damaged.",
+          "expected": "Worn blade tips, a larger tip gap, or deposits on the stages.",
+          "yes": "hpc-leaf-service",
+          "no": "hpc-leaf-inspect"
+        },
+        {
+          "id": "hpc-leaf-service",
+          "action": "Plan an HPC wash or blade and seal repair, depending on the findings. Re-run the temperature and pressure checks afterwards to confirm the recovery.",
+          "urgency": "Service"
+        },
+        {
+          "id": "hpc-leaf-inspect",
+          "action": "No visible damage. Check the T30 and P30 probes, then trend T30, P30 and Ps30 over the next cycles.",
+          "urgency": "Inspect"
+        },
+        {
+          "id": "hpc-leaf-bleed",
+          "action": "Inspect the bleed valve, its actuator and the bleed ducts for leaks, then repeat the htBleed check.",
+          "urgency": "Inspect"
+        },
+        {
+          "id": "hpc-leaf-monitor",
+          "action": "Nothing in the data points at this part. Keep monitoring its trend and look at the other components.",
+          "urgency": "Monitor"
+        }
+      ]
+    },
+    {
+      "component": "Combustor",
+      "title": "Combustor: fuel-air and upstream-pressure checks",
+      "start": "comb-1",
+      "nodes": [
+        {
+          "id": "comb-1",
+          "check": "Is the fuel-to-pressure ratio (phi, s12) away from its own baseline?",
+          "why": "This ratio reflects how much fuel the engine needs for a given compressor delivery pressure. A drift can come from the burner or from a change upstream.",
+          "expected": "phi reads below or above the healthy early-life level.",
+          "auto": {
+            "kind": "SensorShifted",
+            "sensor": "s12",
+            "threshold": 2.0
+          },
+          "yes": "comb-2",
+          "no": "comb-4"
+        },
+        {
+          "id": "comb-2",
+          "check": "Is the HPC outlet static pressure (Ps30, s11) also away from its baseline?",
+          "why": "If the pressure the burner receives has changed, the burner is probably reacting to an upstream cause.",
+          "expected": "Ps30 shifted along with phi.",
+          "auto": {
+            "kind": "SensorShifted",
+            "sensor": "s11",
+            "threshold": 2.0
+          },
+          "yes": "comb-leaf-upstream",
+          "no": "comb-3"
+        },
+        {
+          "id": "comb-3",
+          "check": "Does a borescope inspection of the combustor liner and fuel nozzles show burn-through, coking, hot spots or blocked nozzles?",
+          "why": "With the pressure normal, a drifting fuel ratio points at the burner itself.",
+          "expected": "Discoloured or cracked liner, carbon build-up, uneven spray pattern marks.",
+          "yes": "comb-leaf-service",
+          "no": "comb-leaf-inspect"
+        },
+        {
+          "id": "comb-4",
+          "check": "Does the indicative health of the combustor read Watch or Critical?",
+          "why": "The combustor has no direct fault mode in the source data, so its score is drift from neighbouring sensors. A low score is a pointer, not a diagnosis.",
+          "expected": "Combustor health below 70 on the dashboard.",
+          "auto": {
+            "kind": "ComponentNotHealthy",
+            "component": "Combustor"
+          },
+          "yes": "comb-2",
+          "no": "comb-leaf-monitor"
+        },
+        {
+          "id": "comb-leaf-service",
+          "action": "Plan a combustor liner repair and a fuel-nozzle clean or flow test. Record the findings against this engine.",
+          "urgency": "Service"
+        },
+        {
+          "id": "comb-leaf-inspect",
+          "action": "No visible damage. Schedule a fuel-nozzle flow test at the next opportunity and keep trending phi.",
+          "urgency": "Inspect"
+        },
+        {
+          "id": "comb-leaf-upstream",
+          "action": "The change is more likely an effect of an upstream part than a burner fault. Work through the HPC checks first.",
+          "urgency": "Inspect"
+        },
+        {
+          "id": "comb-leaf-monitor",
+          "action": "Nothing in the data points at this part. Keep monitoring its trend and look at the other components.",
+          "urgency": "Monitor"
+        }
+      ]
+    },
+    {
+      "component": "Hpt",
+      "title": "High-pressure turbine: core speed and coolant checks",
+      "start": "hpt-1",
+      "nodes": [
+        {
+          "id": "hpt-1",
+          "check": "Is the physical core speed (Nc, s9) away from its own baseline?",
+          "why": "The HP turbine drives the HP compressor on the same shaft, so turbine loss shows in core speed.",
+          "expected": "Nc reads above or below the healthy early-life level.",
+          "auto": {
+            "kind": "SensorShifted",
+            "sensor": "s9",
+            "threshold": 2.0
+          },
+          "yes": "hpt-2",
+          "no": "hpt-4"
+        },
+        {
+          "id": "hpt-2",
+          "check": "Is the HPT coolant bleed flow (W31, s20) away from its baseline?",
+          "why": "Coolant flow falls when seals or cooling passages are damaged or blocked, and the blades then run hotter.",
+          "expected": "W31 shifted in the same period as Nc.",
+          "auto": {
+            "kind": "SensorShifted",
+            "sensor": "s20",
+            "threshold": 2.0
+          },
+          "yes": "hpt-3",
+          "no": "hpt-leaf-instrument"
+        },
+        {
+          "id": "hpt-3",
+          "check": "Does a borescope inspection of the HPT blades and nozzle guide vanes show coating loss, burn marks, cracks or blocked cooling holes?",
+          "why": "Turbine damage is invisible in the data until it is large; the borescope shows it early.",
+          "expected": "Burnt or cracked blades, missing coating, blocked cooling holes.",
+          "yes": "hpt-leaf-service",
+          "no": "hpt-leaf-inspect"
+        },
+        {
+          "id": "hpt-4",
+          "check": "Does the indicative health of the HPT read Watch or Critical?",
+          "why": "The HPT has no direct fault mode in the source data, so its score is drift from neighbouring sensors. A low score is a pointer, not a diagnosis.",
+          "expected": "HPT health below 70 on the dashboard.",
+          "auto": {
+            "kind": "ComponentNotHealthy",
+            "component": "Hpt"
+          },
+          "yes": "hpt-2",
+          "no": "hpt-leaf-monitor"
+        },
+        {
+          "id": "hpt-leaf-service",
+          "action": "Plan an HPT blade and vane inspection with repair or replacement as needed. Record the findings against this engine.",
+          "urgency": "Service"
+        },
+        {
+          "id": "hpt-leaf-inspect",
+          "action": "No visible damage. Schedule a repeat borescope at the next opportunity and trend Nc and W31.",
+          "urgency": "Inspect"
+        },
+        {
+          "id": "hpt-leaf-instrument",
+          "action": "Cross-check the reading with a second source (another probe or a ground test). The data moved but the other signs of a fault are missing, so a sensor or harness fault is as likely as a mechanical one. Replace or recalibrate the sensor if it disagrees.",
+          "urgency": "Inspect"
+        },
+        {
+          "id": "hpt-leaf-monitor",
+          "action": "Nothing in the data points at this part. Keep monitoring its trend and look at the other components.",
+          "urgency": "Monitor"
+        }
+      ]
+    },
+    {
+      "component": "Lpt",
+      "title": "Low-pressure turbine: exit temperature and coolant checks",
+      "start": "lpt-1",
+      "nodes": [
+        {
+          "id": "lpt-1",
+          "check": "Is the LPT outlet temperature (T50, s4) above its own baseline?",
+          "why": "Turbine losses mean less energy is taken out of the gas, so it leaves hotter.",
+          "expected": "T50 reads above the engine's healthy early-life level.",
+          "auto": {
+            "kind": "SensorAbove",
+            "sensor": "s4",
+            "threshold": 2.0
+          },
+          "yes": "lpt-2",
+          "no": "lpt-4"
+        },
+        {
+          "id": "lpt-2",
+          "check": "Does the indicative health of the HPT, upstream of the LPT, already read Watch or Critical?",
+          "why": "A hot gas stream from a damaged HP turbine reaches the LP turbine, so an upstream cause is likely.",
+          "expected": "HPT health below 70 on the dashboard.",
+          "auto": {
+            "kind": "ComponentNotHealthy",
+            "component": "Hpt"
+          },
+          "yes": "lpt-leaf-upstream",
+          "no": "lpt-3"
+        },
+        {
+          "id": "lpt-3",
+          "check": "Does a borescope inspection of the LPT blades and seals show wear, deposits or damage?",
+          "why": "With the upstream parts normal, the LP turbine itself becomes the suspect.",
+          "expected": "Tip rub, eroded blades, damaged seals.",
+          "yes": "lpt-leaf-service",
+          "no": "lpt-leaf-inspect"
+        },
+        {
+          "id": "lpt-4",
+          "check": "Does the indicative health of the LPT read Watch or Critical?",
+          "why": "The LPT has no direct fault mode in the source data, so its score is drift from neighbouring sensors. A low score is a pointer, not a diagnosis.",
+          "expected": "LPT health below 70 on the dashboard.",
+          "auto": {
+            "kind": "ComponentNotHealthy",
+            "component": "Lpt"
+          },
+          "yes": "lpt-2",
+          "no": "lpt-leaf-monitor"
+        },
+        {
+          "id": "lpt-leaf-service",
+          "action": "Plan an LPT blade and seal repair or replacement. Record the findings against this engine.",
+          "urgency": "Service"
+        },
+        {
+          "id": "lpt-leaf-inspect",
+          "action": "No visible damage. Check the T50 probes and trend T50 and W32 over the next cycles.",
+          "urgency": "Inspect"
+        },
+        {
+          "id": "lpt-leaf-upstream",
+          "action": "The temperature rise probably comes from upstream. Work through the HPT checks first.",
+          "urgency": "Inspect"
+        },
+        {
+          "id": "lpt-leaf-monitor",
+          "action": "Nothing in the data points at this part. Keep monitoring its trend and look at the other components.",
+          "urgency": "Monitor"
+        }
+      ]
+    },
+    {
+      "component": "Nozzle",
+      "title": "Nozzle and bypass duct: pressure-ratio checks",
+      "start": "noz-1",
+      "nodes": [
+        {
+          "id": "noz-1",
+          "check": "Is the engine pressure ratio (epr, s10) away from its own baseline?",
+          "why": "The pressure ratio across the engine reflects how freely the exhaust leaves. A blocked or damaged nozzle changes it.",
+          "expected": "epr reads above or below the healthy early-life level.",
+          "auto": {
+            "kind": "SensorShifted",
+            "sensor": "s10",
+            "threshold": 2.0
+          },
+          "yes": "noz-2",
+          "no": "noz-4"
+        },
+        {
+          "id": "noz-2",
+          "check": "Is the bypass-duct pressure (P15, s6) away from its baseline too?",
+          "why": "If both the core and the bypass side moved, the cause is likely in the shared exhaust path rather than in one probe.",
+          "expected": "P15 shifted in the same period as epr.",
+          "auto": {
+            "kind": "SensorShifted",
+            "sensor": "s6",
+            "threshold": 2.0
+          },
+          "yes": "noz-3",
+          "no": "noz-leaf-upstream"
+        },
+        {
+          "id": "noz-3",
+          "check": "Does a visual check of the nozzle and bypass duct show obstruction, damage, leaks or loose seals?",
+          "why": "The duct is accessible, so a look is cheap and decisive.",
+          "expected": "Dents, cracks, loose or burnt seals, foreign objects.",
+          "yes": "noz-leaf-service",
+          "no": "noz-leaf-inspect"
+        },
+        {
+          "id": "noz-4",
+          "check": "Does the indicative health of the nozzle and bypass read Watch or Critical?",
+          "why": "The nozzle has no direct fault mode in the source data, so its score is drift from neighbouring sensors. A low score is a pointer, not a diagnosis.",
+          "expected": "Nozzle health below 70 on the dashboard.",
+          "auto": {
+            "kind": "ComponentNotHealthy",
+            "component": "Nozzle"
+          },
+          "yes": "noz-2",
+          "no": "noz-leaf-monitor"
+        },
+        {
+          "id": "noz-leaf-service",
+          "action": "Plan a nozzle or bypass-duct repair. Record the findings against this engine.",
+          "urgency": "Service"
+        },
+        {
+          "id": "noz-leaf-inspect",
+          "action": "No visible damage. Check the pressure probes and their lines for blockage, then trend epr and P15.",
+          "urgency": "Inspect"
+        },
+        {
+          "id": "noz-leaf-upstream",
+          "action": "The pressure ratio moved on its own, which usually means an effect of the turbines upstream or a probe fault. Check the HPT and LPT first, and the epr probe.",
+          "urgency": "Inspect"
+        },
+        {
+          "id": "noz-leaf-monitor",
+          "action": "Nothing in the data points at this part. Keep monitoring its trend and look at the other components.",
+          "urgency": "Monitor"
+        }
+      ]
+    }
+  ]
+}

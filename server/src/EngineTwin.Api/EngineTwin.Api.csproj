@@ -15,6 +15,8 @@
     <!-- OpenAPI document (built in to ASP.NET Core) plus the Swagger UI page that reads it, Development only (ADR-0020). -->
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
+    <!-- PDF reports (step 5, ADR-0023). Community licence, selected in code: Reports/ReportLicense.cs explains the terms. -->
+    <PackageReference Include="QuestPDF" />
   </ItemGroup>
 
   <ItemGroup>
@@ -34,5 +36,7 @@
     <!-- Data files owned by the server (step 3+): the indicative component-to-sensor map (ADR-0011).
          Copied to <output>/Data/, where Config/ComponentMapLoader.cs looks for it, and into the published exe folder. -->
     <Content Update="Data\components.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- The illustrative troubleshooting decision trees (step 5, ADR-0022). Config/TroubleshootingLoader.cs looks for it in <output>/Data/. -->
+    <Content Update="Data\troubleshooting.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
