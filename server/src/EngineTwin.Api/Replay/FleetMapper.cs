@@ -28,7 +28,10 @@ public static class FleetMapper
             engines.Count(e => e.Status == "Watch"),
             engines.Count(e => e.Status == "Critical"),
             engines.Count(e => e.Status == "Serviced"));
-        return new FleetSnapshotDto(tick.Tick, tick.Time, speed, Round(tickIntervalMs, 1), counts, engines);
+        var events = tick.Events
+            .Select(x => new ServiceEventDto("Serviced", x.ServicedUnit, x.ServicedCycle, x.ReplacementUnit, x.ReplacementStartCycle))
+            .ToArray();
+        return new FleetSnapshotDto(tick.Tick, tick.Time, speed, Round(tickIntervalMs, 1), counts, engines, events);
     }
 
     private static EngineSnapshotDto ToSnapshot(EngineState e)

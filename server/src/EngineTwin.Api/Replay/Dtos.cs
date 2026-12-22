@@ -16,15 +16,28 @@ namespace EngineTwin.Api.Replay;
 /// <param name="TickIntervalMs">Milliseconds until the next tick at that speed.</param>
 /// <param name="Counts">Engines per status, so the dashboard header needs no counting.</param>
 /// <param name="Engines">One entry per engine, in engine-id order.</param>
+/// <param name="Events">Service events of THIS tick only: an engine finished and another took its slot (ADR-0021). Empty on most ticks.</param>
 public sealed record FleetSnapshotDto(
     long Tick,
     DateTimeOffset Time,
     double Speed,
     double TickIntervalMs,
     StatusCountsDto Counts,
-    IReadOnlyList<EngineSnapshotDto> Engines);
+    IReadOnlyList<EngineSnapshotDto> Engines,
+    IReadOnlyList<ServiceEventDto> Events);
 
-/// <summary>Number of engines in each status.</summary>
+/// <summary>
+/// "Engine <see cref="EngineId"/> was serviced; engine <see cref="ReplacedBy"/> took its place" (ADR-0021). Pushed once, in
+/// the snapshot of the tick when it happened, so a dashboard can show a toast or a log line.
+/// </summary>
+/// <param name="Type">Always "Serviced" today; a string so other event kinds can be added without a breaking change.</param>
+/// <param name="EngineId">The engine that left the fleet.</param>
+/// <param name="Cycle">The last cycle it ran.</param>
+/// <param name="ReplacedBy">The engine that joined.</param>
+/// <param name="ReplacementCycle">Cycles the replacement had already run when it joined (staged, ADR-0019).</param>
+public sealed record ServiceEventDto(string Type, int EngineId, int Cycle, int ReplacedBy, int ReplacementCycle);
+
+/// <summary>Number of engines in each status. "Serviced" is non-zero only while an engine waits to restart with no replacement (ADR-0021).</summary>
 public sealed record StatusCountsDto(int Healthy, int Watch, int Critical, int Serviced);
 
 /// <summary>One engine inside the snapshot: just enough for the fleet table and the twin's colours.</summary>

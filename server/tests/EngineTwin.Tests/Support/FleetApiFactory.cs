@@ -41,6 +41,14 @@ public sealed class FleetApiFactory : WebApplicationFactory<Program>
     }
 
     /// <summary>
+    /// An engine id that will still be in the fleet a few seconds from now. Since ADR-0021 an engine that finishes its
+    /// trajectory is swapped for another, and at 40 ms per tick that happens fast, so tests must not pick "the first
+    /// engine": they pick the one with the most cycles left.
+    /// </summary>
+    public static int LongestLivedId(EngineTwin.Api.Replay.FleetSnapshotDto fleet) =>
+        fleet.Engines.OrderByDescending(e => e.TotalCycles - e.Cycle).ThenBy(e => e.Id).First().Id;
+
+    /// <summary>
     /// Writes a C-MAPSS-format test file (26 columns, no header) and its RUL file. Engine u has 60 + 4u cycles (all long
     /// enough for the default 30 + 15) and a true RUL of 5 + u after the last one. Sensors are a base value plus a small
     /// deterministic wobble and a slow drift, so the model gets plausible inputs; no claim is made that they are realistic.

@@ -128,3 +128,22 @@ Measured by running the API (`dotnet run -c Release`, `ASPNETCORE_ENVIRONMENT=De
 | Opening mix of the staged fleet on the real test set (ADR-0019) | 9 Healthy / 5 Watch / 6 Critical | start-up log line of `FleetReplayService`; `RealFleetTests` asserts at least 3 of each |
 
 Speed 20 packs ticks closer together than the default 750 ms, so the latency above may differ slightly at speed 1. The sizes are uncompressed JSON as served by Kestrel.
+
+## Fleet rotation: status mix over 500 ticks (ADR-0021, 2026-12-22)
+
+Measured by `RealFleetTests.After_500_ticks_the_status_mix_is_in_the_same_range_as_at_tick_0` (needs `data/raw/`, skipped in CI) on macOS arm64, .NET SDK 10.0.405, ONNX Runtime 1.32.0: the real FD003 test set, the shipped model, every option at its default, no I/O or timer (the simulator is ticked directly, so this is 500 cycles, not 500 x 750 ms). One run, deterministic: the staging has no randomness.
+
+Reproduce:
+
+```
+dotnet test --solution server/EngineTwin.sln -c Release --output Detailed --show-live-output on -- --filter-class EngineTwin.Tests.RealFleetTests
+```
+
+| Status | Tick 0 | Tick 500 | Min / max over ticks 0 to 500 | Mean over 501 ticks |
+|---|---|---|---|---|
+| Healthy | 9 | 7 | 4 / 12 | 7.61 |
+| Watch | 5 | 4 | 0 / 8 | 4.45 |
+| Critical | 6 | 9 | 5 / 11 | 7.94 |
+
+Engines swapped in 500 ticks: 276. Engines left in the reserve: 78. Design runs that were rejected (same harness, throwaway test, not kept): a replacement that inherits the old slot's target had 2 Healthy / 5 Watch / 13 Critical at tick 500 and 5 / 2 / 13 at tick 1000; the gap-filling rule without lifting unreachable rungs averaged 6.38 / 3.74 / 9.89 over 500 ticks (Healthy 3 to 10, Watch 0 to 9, Critical 6 to 15).
+

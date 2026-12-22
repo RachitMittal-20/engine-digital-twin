@@ -22,14 +22,15 @@ public static class FleetFixtures
         return new EngineTrajectory(unit, EngineHistory.Create(unit, readings), trueRulAtEnd);
     }
 
-    /// <summary>Builds a simulator over the given slots with real Core services and the given predictor.</summary>
-    public static FleetSimulator Simulator(IReadOnlyList<FleetSlot> slots, IRulPredictor predictor, FleetOptions? options = null)
+    /// <summary>Builds a simulator over the given slots with real Core services and the given predictor. A reserve turns rotation on (ADR-0021).</summary>
+    public static FleetSimulator Simulator(
+        IReadOnlyList<FleetSlot> slots, IRulPredictor predictor, FleetOptions? options = null, IReadOnlyList<EngineTrajectory>? reserve = null)
     {
         var map = HealthFixtures.RealMap;
         return new FleetSimulator(
             slots, map, new FeatureBuilder(Artifacts.Spec), predictor,
             new AnomalyDetector(map), new HealthScorer(map, Artifacts.Spec.RulCap), new MaintenancePlanner(),
-            options ?? new FleetOptions());
+            options ?? new FleetOptions(), reserve);
     }
 
     /// <summary>A slot that starts at <paramref name="startCycle"/>.</summary>

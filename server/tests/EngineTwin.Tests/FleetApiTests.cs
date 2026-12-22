@@ -54,7 +54,7 @@ public sealed class FleetApiTests(FleetApiFactory factory) : IClassFixture<Fleet
     {
         using var client = factory.CreateClient();
         var fleet = await client.GetFromJsonAsync<FleetSnapshotDto>("/api/fleet", Ct);
-        var id = fleet!.Engines[0].Id;
+        var id = FleetApiFactory.LongestLivedId(fleet!);
 
         var detail = await client.GetFromJsonAsync<EngineDetailDto>($"/api/engines/{id}", Ct);
 
@@ -79,7 +79,7 @@ public sealed class FleetApiTests(FleetApiFactory factory) : IClassFixture<Fleet
     public async Task History_is_columnar_and_honours_sensors_and_last()
     {
         using var client = factory.CreateClient();
-        var id = (await client.GetFromJsonAsync<FleetSnapshotDto>("/api/fleet", Ct))!.Engines[0].Id;
+        var id = FleetApiFactory.LongestLivedId((await client.GetFromJsonAsync<FleetSnapshotDto>("/api/fleet", Ct))!);
 
         // Let a few ticks pass so there is more than the opening cycle.
         await Task.Delay(400, Ct);
@@ -98,7 +98,7 @@ public sealed class FleetApiTests(FleetApiFactory factory) : IClassFixture<Fleet
     public async Task History_without_sensors_returns_only_rul_and_health()
     {
         using var client = factory.CreateClient();
-        var id = (await client.GetFromJsonAsync<FleetSnapshotDto>("/api/fleet", Ct))!.Engines[0].Id;
+        var id = FleetApiFactory.LongestLivedId((await client.GetFromJsonAsync<FleetSnapshotDto>("/api/fleet", Ct))!);
 
         var history = await client.GetFromJsonAsync<EngineHistoryDto>($"/api/engines/{id}/history", Ct);
 

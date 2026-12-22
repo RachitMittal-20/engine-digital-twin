@@ -53,13 +53,23 @@ public sealed class FleetState
 
     /// <summary>
     /// Stores a finished tick: swaps in the new latest state and appends each running engine's new cycle to its history.
-    /// A new lifecycle (the engine restarted after service) starts a fresh history, so charts never join two lives.
+    /// A new lifecycle (the engine restarted after service) starts a fresh history, so charts never join two lives;
+    /// engines that left the fleet are dropped.
     /// Called by FleetReplayService only.
     /// </summary>
     public void Publish(TickResult tick, FleetSnapshotDto snapshot)
     {
         lock (_gate)
         {
+            // An engine serviced out of the fleet (ADR-0021) takes its history with it: it is no longer a known engine,
+            // and if it is rotated back in later it starts a fresh life with a fresh history.
+            if (_history.Count > tick.Engines.Count)
+            {
+                var live = tick.Engines.Select(e => e.Unit).ToHashSet();
+                foreach (var gone in _history.Keys.Where(u => !live.Contains(u)).ToArray())
+                    _history.Remove(gone);
+            }
+
             foreach (var e in tick.Engines)
             {
                 if (!_history.TryGetValue(e.Unit, out var ring))

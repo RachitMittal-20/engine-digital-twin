@@ -20,7 +20,8 @@ This folder holds the architecture decision records (ADRs) for Engine Digital Tw
 | [0014](0014-planner-margin-rate-priority.md) | Planner: 20-cycle margin, 6 cycles/day, priority-first ranking | Step 3 | Superseded by ADR-0015 (in part) |
 | [0015](0015-root-cause-vs-derived-and-30-cycle-margin.md) | Root-cause vs derived components; 30-cycle safety margin | Step 3 follow-up | Accepted |
 | [0016](0016-replay-the-test-set.md) | Replay the FD003 test set, not the training set | Step 4 | Accepted |
-| [0017](0017-tick-and-batch-prediction.md) | One tick loop, one batched ONNX call per tick, speed changes the interval | Step 4 | Accepted |
+| [0017](0017-tick-and-batch-prediction.md) | One tick loop, one batched ONNX call per tick, speed changes the interval | Step 4 | Superseded by ADR-0021 (in part) |
 | [0018](0018-snapshot-vs-history-payload.md) | Compact snapshot pushed every tick; history only on request | Step 4 | Accepted |
-| [0019](0019-staggered-fleet-staging.md) | Stage the opening fleet from true-RUL targets, with a minimum runway | Step 4 | Accepted |
+| [0019](0019-staggered-fleet-staging.md) | Stage the opening fleet from true-RUL targets, with a minimum runway | Step 4 | Superseded by ADR-0021 (in part) |
 | [0020](0020-openapi-swagger-and-dev-cors.md) | OpenAPI and Swagger UI, and CORS, in Development only | Step 4 | Accepted |
+| [0021](0021-rotate-in-a-fresh-engine-when-one-finishes.md) | Rotate in a fresh test engine when one finishes; aim for the emptiest ladder rung | Step 4 follow-up | Accepted |

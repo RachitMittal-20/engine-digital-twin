@@ -73,7 +73,7 @@ public sealed class FleetHubTests(FleetApiFactory factory) : IClassFixture<Fleet
         var snapshots = new TaskCompletionSource<FleetSnapshotDto>(TaskCreationOptions.RunContinuationsAsynchronously);
         connection.On<FleetSnapshotDto>("snapshot", s => snapshots.TrySetResult(s));
         await connection.StartAsync(Ct);
-        var id = (await snapshots.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct)).Engines[0].Id;
+        var id = FleetApiFactory.LongestLivedId(await snapshots.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct));
 
         var history = await connection.InvokeAsync<EngineHistoryDto>("GetHistory", id, new[] { "s2", "s3" }, 5, Ct);
 
@@ -93,5 +93,27 @@ public sealed class FleetHubTests(FleetApiFactory factory) : IClassFixture<Fleet
 
         Assert.Contains("not found", noEngine.Message);
         Assert.Contains("unknown sensor", noSensor.Message);
+    }
+
+    [Fact]
+    public async Task A_serviced_event_is_pushed_when_an_engine_finishes_and_is_replaced()
+    {
+        // The synthetic engines are short and ticks are 40 ms, so a swap happens within a second or two (ADR-0021).
+        await using var connection = Connect();
+        var withEvent = new TaskCompletionSource<FleetSnapshotDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        connection.On<FleetSnapshotDto>("snapshot", s =>
+        {
+            if (s.Events.Count > 0) withEvent.TrySetResult(s);
+        });
+        await connection.StartAsync(Ct);
+
+        var snapshot = await withEvent.Task.WaitAsync(TimeSpan.FromSeconds(20), Ct);
+
+        var ev = snapshot.Events[0];
+        Assert.Equal("Serviced", ev.Type);
+        Assert.NotEqual(ev.EngineId, ev.ReplacedBy);
+        Assert.Contains(snapshot.Engines, e => e.Id == ev.ReplacedBy);   // the newcomer is in the snapshot ...
+        Assert.DoesNotContain(snapshot.Engines, e => e.Id == ev.EngineId); // ... and the engine that finished is gone
+        Assert.Equal(20, snapshot.Engines.Count);
     }
 }

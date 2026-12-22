@@ -1,7 +1,7 @@
 # ADR-0017: One tick loop, one batched ONNX call per tick, speed changes the interval
 
 - **Date:** 2026-12-22
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0021 (in part: the Serviced pause and restart from cycle 25 now applies only when no replacement engine is available. The tick loop, the single batched call and the speed rule stand)
 
 ## Context
 The live feed advances a fleet of 20 engines. Each step must compute features, predict RUL, update health, anomalies and the maintenance plan, store the state, and push it to browsers. The brief asks for a default tick of 750 ms, a configurable interval, a speed multiplier, a single batched ONNX call per tick, and a latency measurement the dashboard can show later (the JD asks for deployed analytics, so inference behaviour should be visible and measurable).

@@ -11,7 +11,7 @@ namespace EngineTwin.Api.Replay;
 
 /// <summary>
 /// The live loop (ADR-0017). At start it loads the C-MAPSS TEST set (ADR-0016), picks the staggered fleet
-/// (ADR-0019) and publishes the opening state, all before the host begins serving, so GET /api/fleet never sees an
+/// (ADR-0019) with the other test engines as its reserve (ADR-0021) and publishes the opening state, all before the host begins serving, so GET /api/fleet never sees an
 /// empty fleet. Then, once per tick, it advances the <see cref="FleetSimulator"/> (one batched ONNX call), stores the
 /// result in <see cref="FleetState"/> and pushes a compact snapshot to every SignalR client.
 ///
@@ -91,15 +91,19 @@ public sealed class FleetReplayService : BackgroundService
             .ToArray();
 
         var slots = FleetSelector.Select(candidates, _fleet);
-        _simulator = new FleetSimulator(slots, _map, _features, _predictor, _detector, _scorer, _planner, _fleet);
+
+        // Every test engine that is not in the fleet is a possible replacement (ADR-0021).
+        var inFleet = slots.Select(s => s.Trajectory.Unit).ToHashSet();
+        var reserve = candidates.Where(c => !inFleet.Contains(c.Unit)).ToArray();
+        _simulator = new FleetSimulator(slots, _map, _features, _predictor, _detector, _scorer, _planner, _fleet, reserve);
 
         var opening = _simulator.Start(_time.GetUtcNow());
         Publish(opening);
         _latency.Reset(); // the first ONNX call includes session warm-up; do not let it distort p95
 
         _log.LogInformation(
-            "Replaying {Count} {Dataset} test engines from {Dir}; tick {Interval} ms at {Speed}x; opening mix: {Healthy} Healthy, {Watch} Watch, {Critical} Critical",
-            slots.Count, _replay.Dataset, dataDirectory, _clock.BaseIntervalMs, _clock.Speed,
+            "Replaying {Count} {Dataset} test engines ({Reserve} in reserve) from {Dir}; tick {Interval} ms at {Speed}x; opening mix: {Healthy} Healthy, {Watch} Watch, {Critical} Critical",
+            slots.Count, _replay.Dataset, _simulator.ReserveCount, dataDirectory, _clock.BaseIntervalMs, _clock.Speed,
             _state.Snapshot!.Counts.Healthy, _state.Snapshot.Counts.Watch, _state.Snapshot.Counts.Critical);
 
         return base.StartAsync(cancellationToken);
