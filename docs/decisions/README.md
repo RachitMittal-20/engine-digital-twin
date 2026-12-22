@@ -9,5 +9,8 @@ This folder holds the architecture decision records (ADRs) for Engine Digital Tw
 | [0003](0003-visual-direction.md) | Visual direction and 3D interactions | Step 0 | Accepted |
 | [0004](0004-validation-split-by-engine.md) | Validation split by engine (GroupKFold) | Step 1 | Accepted |
 | [0005](0005-rul-target-cap-125.md) | RUL target: piecewise linear, cap 125 | Step 1 | Accepted |
-| [0006](0006-feature-window-and-set.md) | Feature window 30 and feature set | Step 1 | Accepted |
-| [0007](0007-rul-model-choice.md) | RUL model: HistGradientBoosting, double-core ONNX | Step 1 | Accepted |
+| [0006](0006-feature-window-and-set.md) | Feature window 30 and feature set | Step 1 | Superseded by ADR-0010 |
+| [0007](0007-rul-model-choice.md) | RUL model: HistGradientBoosting, double-core ONNX | Step 1 | Superseded by ADR-0010 |
+| [0008](0008-onnx-runtime-for-inference.md) | Run the model in C# with ONNX Runtime | Step 2 | Accepted |
+| [0009](0009-features-in-csharp-with-parity-test.md) | Features in C#, guarded by a parity test | Step 2 | Accepted |
+| [0010](0010-noise-floor-and-retrain.md) | Std/slope noise floor 1e-9; model retrained | Step 2 | Accepted |

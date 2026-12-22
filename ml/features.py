@@ -4,8 +4,8 @@ build_features() is the ONE function that turns raw sensor history into model in
   - train.py          (training rows, cross-validation and test-set evaluation)
   - export_parity.py  (the feature vectors written to ml/artifacts/parity_samples.json)
   - plots.py          (predictions over each example engine's history)
-The C# FeatureBuilder (server/src/EngineTwin.Core, step 2) must reproduce it exactly; the parity test
-holds both sides to 1e-4. Decisions behind the feature set: ADR-0006.
+The C# FeatureBuilder (server/src/EngineTwin.Core/Features/FeatureBuilder.cs) reproduces it; the parity test
+holds both sides to 1e-4. Decisions behind the feature set: ADR-0006, amended by ADR-0010 (noise floor).
 """
 from __future__ import annotations
 
@@ -21,6 +21,16 @@ WINDOW = 30
 
 # Per-sensor statistics, in the order they appear in the feature vector (see feature_names()).
 STATS = ("last", "mean", "std", "slope")
+
+# std and slope with an absolute value below this are set to exactly 0 (ADR-0010). Written to
+# feature_spec.json as "noise_floor"; the C# FeatureBuilder reads it from there.
+# Why: on a window where a sensor is constant, the true std and slope are 0, but float64 arithmetic
+# leaves rounding noise of about 1e-16 to 1e-14 whose exact value depends on summation order
+# (numpy's pairwise sums vs a plain loop). The first model learned 144 tree splits inside that noise.
+# Why 1e-9: C-MAPSS sensors are recorded to at most 4 decimals (resolution 1e-4), so the smallest
+# real non-zero std in a 30-row window is about 1.8e-5 and the smallest real non-zero slope is about
+# 2.2e-8 (= 0.5e-4 / 2247.5); 1e-9 sits well below both and far above the rounding noise.
+NOISE_FLOOR = 1e-9
 
 
 def detect_constant_sensors(train: pd.DataFrame) -> list[str]:
@@ -69,6 +79,8 @@ def build_features(history: pd.DataFrame, kept_sensors: Sequence[str], window: i
                   with x_i = i (0, 1, ..., n-1) and x_bar = (n - 1) / 2.
                   Least-squares slope of the window against its position, in sensor units per cycle.
                   Defined as 0 when n = 1 (the denominator is 0).
+        Noise floor (ADR-0010): s_std and s_slope with |value| < NOISE_FLOOR (1e-9) are set to exactly 0,
+                  so a constant window gives exactly 0 whatever the summation order.
 
     Output
         DataFrame with columns ["unit", "cycle", *feature_names(kept_sensors)], one row per input
@@ -110,6 +122,8 @@ def build_features(history: pd.DataFrame, kept_sensors: Sequence[str], window: i
                 slope = (x @ dev) / (x @ x)                  # s_slope, least squares
             else:
                 slope = np.zeros_like(mean)                  # single point: slope defined as 0
+            std = np.where(np.abs(std) < NOISE_FLOOR, 0.0, std)        # noise floor (ADR-0010)
+            slope = np.where(np.abs(slope) < NOISE_FLOOR, 0.0, slope)  # noise floor (ADR-0010)
             # Interleave per sensor: [last, mean, std, slope] for s_a, then s_b, ... (matches feature_names)
             out[t] = np.stack([last, mean, std, slope], axis=1).reshape(-1)
 

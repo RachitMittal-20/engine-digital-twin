@@ -1,0 +1,31 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+
+namespace EngineTwin.Tests;
+
+/// <summary>
+/// Hosts the real Api in memory and calls GET /health. Passing proves the DI wiring in Program.cs, that the artifacts
+/// were copied into the build output, and that the ONNX model loads at startup.
+/// </summary>
+public sealed class HealthEndpointTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+{
+    private sealed record HealthResponse(string Status, string Model, string ModelType, int FeatureCount, int Window, double RulCap);
+
+    [Fact]
+    public async Task Health_returns_ok_with_model_summary()
+    {
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/health", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<HealthResponse>(TestContext.Current.CancellationToken);
+        Assert.NotNull(body);
+        Assert.Equal("ok", body.Status);
+        Assert.Equal("rul_model.onnx", body.Model);
+        Assert.Equal(64, body.FeatureCount);
+        Assert.Equal(30, body.Window);
+        Assert.Equal(125.0, body.RulCap);
+    }
+}

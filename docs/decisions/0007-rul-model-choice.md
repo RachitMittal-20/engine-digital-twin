@@ -1,7 +1,7 @@
 # ADR-0007: HistGradientBoostingRegressor as the RUL model, exported with a double-precision ONNX core
 
 - **Date:** 2026-12-22
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0010
 
 ## Context
 We need one model that predicts capped RUL (ADR-0005) from 64 window features (ADR-0006). The C# service (ADR-0001) runs it through ONNX Runtime, and its output must match scikit-learn within 1e-4. The build plan allowed scikit-learn's HistGradientBoostingRegressor or RandomForestRegressor, "whichever skl2onnx converts reliably in the installed versions". We were to check this rather than assume it, and to compare against a mean baseline and a linear model. The selection rule is lowest mean CV RMSE with 5-fold GroupKFold by engine (ADR-0004), among models whose ONNX export passes the 1e-4 check on every training and test row. Hyperparameters were fixed before any evaluation. Versions: scikit-learn 1.9.1, skl2onnx 1.21.0, onnxruntime 1.32.0.

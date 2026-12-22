@@ -1,7 +1,7 @@
 # ADR-0006: 30-cycle trailing window; last, mean, std and slope per non-constant sensor
 
 - **Date:** 2026-12-22
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0010
 
 ## Context
 Single sensor readings in C-MAPSS are noisy. Degradation shows up as slow drifts that one reading hides. The features have to be computed twice, once in Python (`ml/features.py`) for training and once in C# (`EngineTwin.Core`, step 2) for live inference, and the two must agree within 1e-4 (ADR-0001). That pushes us towards a small set of simple, exactly defined statistics. Constraints:

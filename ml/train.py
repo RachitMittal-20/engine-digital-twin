@@ -38,7 +38,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from data import ARTIFACTS_DIR, RUL_CAP, SENSOR_COLUMNS, load_fd003, piecewise_rul, train_targets
-from features import STATS, WINDOW, build_features, detect_constant_sensors, feature_names
+from features import NOISE_FLOOR, STATS, WINDOW, build_features, detect_constant_sensors, feature_names
 from scoring import clamp_rul, mean_error, phm08_score, rmse
 
 N_SPLITS = 5                      # GroupKFold folds over the 100 training engines (20 engines per fold)
@@ -207,6 +207,14 @@ def honest_summary(models: dict, selected: str) -> str:
             f"The CV gap to the runner-up ('{cv_sorted[1][1]}') is smaller than the fold-to-fold spread, "
             "so the ranking between the top two is not statistically firm."
         )
+    # If another selectable model scores better on the test set, say so, and say why it does not change the choice.
+    better_on_test = [n for n, m in models.items()
+                      if m.get("selectable") and n != selected and m["test"]["rmse"] < sel]
+    for n in better_on_test:
+        parts.append(
+            f"'{n}' has a lower test RMSE ({models[n]['test']['rmse']:.2f}) than the selected model; the choice still "
+            "follows CV RMSE only, because picking by test score would leak the test set into model selection."
+        )
     parts.append("Data is simulated (C-MAPSS turbofan); these numbers say nothing about real engines.")
     return " ".join(parts)
 
@@ -290,9 +298,11 @@ def main() -> None:
         "stat_definitions": {
             "last": "y[n-1]",
             "mean": "sum(y) / n",
-            "std": "sqrt(sum((y - mean)^2) / n)  (population, ddof=0, two-pass; 0 when n=1)",
-            "slope": "sum((x - xbar)(y - mean)) / sum((x - xbar)^2), x = 0..n-1, xbar = (n-1)/2; 0 when n=1",
+            "std": "sqrt(sum((y - mean)^2) / n)  (population, ddof=0, two-pass; 0 when n=1; 0 when below noise_floor)",
+            "slope": "sum((x - xbar)(y - mean)) / sum((x - xbar)^2), x = 0..n-1, xbar = (n-1)/2; 0 when n=1; 0 when |slope| below noise_floor",
         },
+        "noise_floor": NOISE_FLOOR,
+        "noise_floor_rule": "std and slope with |value| < noise_floor are set to exactly 0 (rounding noise of constant windows, ADR-0010)",
         "feature_count": len(names),
         "feature_names": names,
         "feature_order_rule": "for each kept sensor in s1..s21 order: last, mean, std, slope",
@@ -319,7 +329,7 @@ def main() -> None:
     # metrics.json: every number quoted in the README and ADRs comes from here.
     metrics = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "step": "Step 1",
+        "step": "Step 1; retrained in step 2 with the std/slope noise floor (ADR-0010)",
         "dataset": {
             "name": "C-MAPSS FD003 (simulated turbofan)",
             "train_engines": int(train["unit"].nunique()),
@@ -332,7 +342,8 @@ def main() -> None:
                                    "max": int(test.groupby("unit")["cycle"].max().max())},
         },
         "target": {"type": "piecewise-linear", "cap": RUL_CAP},
-        "features": {"window": WINDOW, "count": len(names), "dropped_sensors": dropped, "kept_sensors": kept},
+        "features": {"window": WINDOW, "count": len(names), "noise_floor": NOISE_FLOOR,
+                     "dropped_sensors": dropped, "kept_sensors": kept},
         "validation": {
             "scheme": f"GroupKFold(n_splits={N_SPLITS}) grouped by unit id on all training rows",
             "target": "capped RUL", "predictions": f"clamped to [0, {RUL_CAP}]",
@@ -340,6 +351,8 @@ def main() -> None:
         "test_evaluation": {
             "rows": "last recorded cycle of each of the 100 test engines",
             "truth": "RUL_FD003.txt, uncapped (primary); *_vs_capped_truth uses min(truth, 125)",
+            "rmse_scored_against": f"TRUE RUL from RUL_FD003.txt, NOT capped: test.rmse, test.phm08_score, test.mean_error. "
+                                   f"Capped at {RUL_CAP}: test.rmse_vs_capped_truth, test.phm08_score_vs_capped_truth only",
             "predictions": f"clamped to [0, {RUL_CAP}]",
             "phm08_score": "sum(exp(-d/13)-1) for d<0, sum(exp(d/10)-1) for d>=0, d = predicted - true",
             "true_rul_max": float(y_test.max()),

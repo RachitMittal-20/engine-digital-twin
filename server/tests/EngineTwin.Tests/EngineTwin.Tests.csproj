@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- xUnit v3 test project for Core and Api. Run with `dotnet test server/EngineTwin.sln`. -->
+  <PropertyGroup>
+    <RootNamespace>EngineTwin.Tests</RootNamespace>
+    <!-- xUnit v3 test projects are executables (they carry their own runner). -->
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- xUnit v3 on Microsoft.Testing.Platform (opted in via the repo's global.json). -->
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\EngineTwin.Core\EngineTwin.Core.csproj" />
+    <!-- Api brings rul_model.onnx and feature_spec.json into this project's output (artifacts/). -->
+    <ProjectReference Include="..\..\src\EngineTwin.Api\EngineTwin.Api.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The parity contract written by ml/export_parity.py (step 1). Linked, not copied into git. -->
+    <None Include="$(MlArtifactsDir)parity_samples.json" Link="artifacts\parity_samples.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

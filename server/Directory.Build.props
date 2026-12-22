@@ -1,0 +1,16 @@
+<Project>
+  <!-- Shared settings for every project under server/ (Core, Api, Tests). MSBuild imports this file automatically. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <!-- project engineering rule: compiler warnings are errors in C#. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Package versions live in Directory.Packages.props (central package management). -->
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- ml/artifacts/ holds the trained model, feature spec and parity samples written by step 1.
+         Api and Tests link files from here at build time instead of keeping copies in git. -->
+    <MlArtifactsDir>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', 'ml', 'artifacts'))</MlArtifactsDir>
+  </PropertyGroup>
+</Project>

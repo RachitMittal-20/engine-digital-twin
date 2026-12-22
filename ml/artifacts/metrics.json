@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-22T09:03:44+00:00",
-  "step": "Step 1",
+  "generated_at": "2026-12-22T09:37:57+00:00",
+  "step": "Step 1; retrained in step 2 with the std/slope noise floor (ADR-0010)",
   "dataset": {
     "name": "C-MAPSS FD003 (simulated turbofan)",
     "train_engines": 100,
@@ -23,6 +23,7 @@
   "features": {
     "window": 30,
     "count": 64,
+    "noise_floor": 1e-09,
     "dropped_sensors": [
       "s1",
       "s5",
@@ -57,6 +58,7 @@
   "test_evaluation": {
     "rows": "last recorded cycle of each of the 100 test engines",
     "truth": "RUL_FD003.txt, uncapped (primary); *_vs_capped_truth uses min(truth, 125)",
+    "rmse_scored_against": "TRUE RUL from RUL_FD003.txt, NOT capped: test.rmse, test.phm08_score, test.mean_error. Capped at 125: test.rmse_vs_capped_truth, test.phm08_score_vs_capped_truth only",
     "predictions": "clamped to [0, 125]",
     "phm08_score": "sum(exp(-d/13)-1) for d<0, sum(exp(d/10)-1) for d>=0, d = predicted - true",
     "true_rul_max": 145.0,
@@ -111,7 +113,7 @@
       "onnx_conversion": {
         "converted": true,
         "rows_checked": 41316,
-        "max_abs_diff": 7.627433120660498e-06,
+        "max_abs_diff": 7.627430335332974e-06,
         "rows_over_tolerance": 0,
         "within_tolerance": true,
         "onnx_size_bytes": 2138
@@ -125,15 +127,15 @@
           17.4125,
           18.3547
         ],
-        "rmse_mean": 17.444084468907043,
-        "rmse_std": 0.7691730592683389
+        "rmse_mean": 17.444084468907292,
+        "rmse_std": 0.769173059268414
       },
       "test": {
-        "rmse": 19.61084227730827,
-        "phm08_score": 811.2003298087341,
-        "mean_error": 4.467679932578295,
-        "rmse_vs_capped_truth": 18.137716218818,
-        "phm08_score_vs_capped_truth": 736.5936446024431
+        "rmse": 19.61084227730812,
+        "phm08_score": 811.200329808735,
+        "mean_error": 4.467679932578419,
+        "rmse_vs_capped_truth": 18.137716218817808,
+        "phm08_score_vs_capped_truth": 736.5936446024446
       }
     },
     "hist_gradient_boosting": {
@@ -164,33 +166,33 @@
       "onnx_conversion": {
         "converted": true,
         "rows_checked": 41316,
-        "max_abs_diff": 7.826331142268828e-06,
+        "max_abs_diff": 7.901113036723473e-06,
         "rows_over_tolerance": 0,
         "within_tolerance": true,
         "onnx_size_bytes": 326583,
         "if_trained_on_float64": {
-          "max_abs_diff_onnx_vs_sklearn_float64": 12.329730955275323,
-          "rows_over_tolerance": 19649
+          "max_abs_diff_onnx_vs_sklearn_float64": 36.72930769401202,
+          "rows_over_tolerance": 17775
         }
       },
       "selectable": true,
       "cv": {
         "rmse_per_fold": [
-          11.0307,
-          10.3085,
-          10.5352,
-          11.6083,
-          12.1981
+          11.3891,
+          10.7963,
+          10.7432,
+          11.8345,
+          12.7765
         ],
-        "rmse_mean": 11.136124756028897,
-        "rmse_std": 0.6939738431841217
+        "rmse_mean": 11.50793623097518,
+        "rmse_std": 0.7511629902486036
       },
       "test": {
-        "rmse": 14.533048242156523,
-        "phm08_score": 356.2880416216701,
-        "mean_error": 1.1581905246947917,
-        "rmse_vs_capped_truth": 13.010059809255914,
-        "phm08_score_vs_capped_truth": 315.99661660187644
+        "rmse": 15.628211023802388,
+        "phm08_score": 673.5743263656682,
+        "mean_error": 2.0699654658352675,
+        "rmse_vs_capped_truth": 14.261262080909459,
+        "phm08_score_vs_capped_truth": 632.5577237505485
       }
     },
     "random_forest": {
@@ -237,14 +239,14 @@
           13.1544
         ],
         "rmse_mean": 12.08582106096227,
-        "rmse_std": 0.6868581237358267
+        "rmse_std": 0.6868581237358263
       },
       "test": {
-        "rmse": 15.589786974009199,
-        "phm08_score": 629.1707820530264,
+        "rmse": 15.5897869740092,
+        "phm08_score": 629.1707820530266,
         "mean_error": 2.7296866180673742,
-        "rmse_vs_capped_truth": 14.084031667130755,
-        "phm08_score_vs_capped_truth": 586.8749970585883
+        "rmse_vs_capped_truth": 14.084031667130757,
+        "phm08_score_vs_capped_truth": 586.8749970585884
       }
     }
   },
@@ -252,10 +254,10 @@
   "selection_rule": "lowest mean CV RMSE among models whose ONNX output matches scikit-learn within 0.0001",
   "exported_model_parity": {
     "rows_checked": 41316,
-    "max_abs_diff": 7.826331142268828e-06,
+    "max_abs_diff": 7.901113036723473e-06,
     "tolerance": 0.0001
   },
-  "summary": "Selected 'hist_gradient_boosting' by lowest mean CV RMSE among models that convert to ONNX within 0.0001. On the 100 test engines its RMSE is 14.53 cycles vs 45.07 for the mean baseline (67.8% lower) and 19.61 for the linear model (25.9% lower). Data is simulated (C-MAPSS turbofan); these numbers say nothing about real engines.",
+  "summary": "Selected 'hist_gradient_boosting' by lowest mean CV RMSE among models that convert to ONNX within 0.0001. On the 100 test engines its RMSE is 15.63 cycles vs 45.07 for the mean baseline (65.3% lower) and 19.61 for the linear model (20.3% lower). The CV gap to the runner-up ('random_forest') is smaller than the fold-to-fold spread, so the ranking between the top two is not statistically firm. 'random_forest' has a lower test RMSE (15.59) than the selected model; the choice still follows CV RMSE only, because picking by test score would leak the test set into model selection. Data is simulated (C-MAPSS turbofan); these numbers say nothing about real engines.",
   "environment": {
     "python": "3.11.9",
     "platform": "macOS-27.3-arm64-arm-64bit",

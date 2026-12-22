@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- ASP.NET Core host: data loading, ONNX Runtime inference, HTTP endpoints (and later SignalR, step 4).
+       Shared settings come from server/Directory.Build.props; package versions from Directory.Packages.props. -->
+  <PropertyGroup>
+    <RootNamespace>EngineTwin.Api</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EngineTwin.Core\EngineTwin.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Runs rul_model.onnx (ADR-0008). Ships native runtimes for win-x64, linux-x64 and osx-arm64. -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The model and its feature contract are LINKED from ml/artifacts (written by step 1), not copied into git.
+         They land in <output>/artifacts/, where Config/ArtifactPaths.cs looks for them. Projects that reference
+         this one (EngineTwin.Tests) receive them in their own output too. -->
+    <None Include="$(MlArtifactsDir)rul_model.onnx" Link="artifacts\rul_model.onnx"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(MlArtifactsDir)feature_spec.json" Link="artifacts\feature_spec.json"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

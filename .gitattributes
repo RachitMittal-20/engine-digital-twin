@@ -1,0 +1,8 @@
+# Keep line endings stable across the Mac (development) and Windows (CI, demo machine).
+* text=auto
+
+# The trained model is binary: never let Git touch its bytes.
+*.onnx binary
+
+# JSON contracts (feature spec, parity samples) stay LF on every OS.
+*.json text eol=lf

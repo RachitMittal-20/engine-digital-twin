@@ -89,9 +89,11 @@
   "stat_definitions": {
     "last": "y[n-1]",
     "mean": "sum(y) / n",
-    "std": "sqrt(sum((y - mean)^2) / n)  (population, ddof=0, two-pass; 0 when n=1)",
-    "slope": "sum((x - xbar)(y - mean)) / sum((x - xbar)^2), x = 0..n-1, xbar = (n-1)/2; 0 when n=1"
+    "std": "sqrt(sum((y - mean)^2) / n)  (population, ddof=0, two-pass; 0 when n=1; 0 when below noise_floor)",
+    "slope": "sum((x - xbar)(y - mean)) / sum((x - xbar)^2), x = 0..n-1, xbar = (n-1)/2; 0 when n=1; 0 when |slope| below noise_floor"
   },
+  "noise_floor": 1e-09,
+  "noise_floor_rule": "std and slope with |value| < noise_floor are set to exactly 0 (rounding noise of constant windows, ADR-0010)",
   "feature_count": 64,
   "feature_names": [
     "s2_last",

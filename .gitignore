@@ -14,6 +14,9 @@ ml/artifacts/*.joblib
 bin/
 obj/
 *.user
+# Test reports (dotnet test --results-directory, CI uploads them as artifacts)
+TestResults/
+test-results/
 
 # Node
 node_modules/

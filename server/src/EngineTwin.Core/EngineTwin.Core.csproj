@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pure domain logic: no I/O, no clock, no randomness, no package references (project engineering rules).
+       Shared settings (net10.0, nullable, warnings as errors) come from server/Directory.Build.props. -->
+  <PropertyGroup>
+    <RootNamespace>EngineTwin.Core</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+</Project>

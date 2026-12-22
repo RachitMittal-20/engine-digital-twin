@@ -27,7 +27,8 @@ def render(m: dict) -> str:
         f"{m['environment']['packages']['scikit-learn']}, skl2onnx {m['environment']['packages']['skl2onnx']}, "
         f"onnxruntime {m['environment']['packages']['onnxruntime']}._",
         "",
-        "| Model | CV RMSE (5-fold by engine) | Test RMSE | Test PHM08 score | Test mean error | Test RMSE vs capped truth | ONNX max abs diff |",
+        f"| Model | CV RMSE (5-fold by engine, capped target) | Test RMSE (vs true RUL, uncapped) | Test PHM08 score (uncapped) "
+        f"| Test mean error (uncapped) | Test RMSE vs truth capped at {m['target']['cap']} | ONNX max abs diff |",
         "|---|---|---|---|---|---|---|",
     ]
     for name, e in m["models"].items():
@@ -44,9 +45,10 @@ def render(m: dict) -> str:
     te = m["test_evaluation"]
     lines += [
         "",
-        f"Test set: last cycle of each of the {m['dataset']['test_engines']} test engines against `RUL_FD003.txt` "
-        f"(uncapped; {te['engines_with_true_rul_over_cap']} engines have a true RUL above the {m['target']['cap']}-cycle cap, "
-        "which a capped model cannot reach). Predictions clamped to "
+        f"Test set: last cycle of each of the {m['dataset']['test_engines']} test engines. **Test RMSE, PHM08 and mean error are "
+        f"scored against the true RUL in `RUL_FD003.txt`, not capped**; only the last column caps the truth at {m['target']['cap']}. "
+        f"{te['engines_with_true_rul_over_cap']} engines have a true RUL above the {m['target']['cap']}-cycle cap, "
+        "which a capped model cannot reach. Predictions clamped to "
         f"[0, {m['target']['cap']}]. Mean error > 0 means late (over-estimates RUL). Lower is better for every column.",
         "",
         f"**Verdict:** {m['summary']}",

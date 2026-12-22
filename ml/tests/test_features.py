@@ -1,7 +1,7 @@
 """Unit tests for features.build_features and the metrics. Run: .venv/bin/python -m pytest ml/tests -q
 
 These pin down the exact definitions the C# FeatureBuilder (step 2) must mirror: window edges, ddof=0 std,
-slope against 0..n-1, n=1 behaviour, feature order and no look-ahead.
+slope against 0..n-1, n=1 behaviour, the 1e-9 noise floor (ADR-0010), feature order and no look-ahead.
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 
 from data import ARTIFACTS_DIR, SENSOR_COLUMNS
-from features import WINDOW, build_features, detect_constant_sensors, feature_names
+from features import NOISE_FLOOR, WINDOW, build_features, detect_constant_sensors, feature_names
 from scoring import phm08_score, rmse
 
 
@@ -69,6 +69,21 @@ def test_no_look_ahead_and_no_cross_unit_leakage():
     row = both[(both["unit"] == 1) & (both["cycle"] == 25)].iloc[0]
     assert np.allclose(row[feature_names(["s2"])].to_numpy(dtype=float), alone[feature_names(["s2"])].to_numpy(dtype=float))
     assert both.iloc[0]["unit"] == 1  # output sorted by unit
+
+
+def test_constant_window_gives_exactly_zero_std_and_slope():
+    # ADR-0010: 1589.73 is not exact in binary, so without the floor std and slope come out as ~1e-13 rounding noise.
+    y = np.concatenate([np.linspace(1580.0, 1589.0, 20), np.full(40, 1589.73)])
+    row = build_features(engine(1, {"s2": y}), ["s2"]).iloc[-1]  # last 30 rows are all 1589.73
+    assert row["s2_std"] == 0.0 and row["s2_slope"] == 0.0
+
+
+def test_noise_floor_keeps_real_small_values():
+    # Smallest real slope C-MAPSS resolution allows is about 2.2e-8; 1e-8 per cycle must survive the 1e-9 floor.
+    y = 1e-8 * np.arange(30) + 5.0
+    row = build_features(engine(1, {"s2": y}), ["s2"]).iloc[-1]
+    assert row["s2_slope"] == pytest.approx(1e-8, rel=1e-4)
+    assert row["s2_std"] > NOISE_FLOOR
 
 
 def test_bad_input_is_rejected():

@@ -1,0 +1,46 @@
+# CI for the C# server: build and test on Linux AND Windows.
+# Windows matters because the demo ships as a Windows x64 executable (ADR-0001) while development happens on a Mac.
+# The tests need no raw data: the parity contract (ml/artifacts/*.json, *.onnx) is in git; the one real-data
+# loader test skips itself because data/raw/ is git-ignored (ADR-0002).
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: server (${{ matrix.os }})
+    strategy:
+      fail-fast: false            # let both OSes report, so a Windows-only failure is visible on its own
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # SDK version and the Microsoft.Testing.Platform test runner both come from the repo's global.json.
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build (warnings are errors)
+        run: dotnet build server/EngineTwin.sln -c Release
+
+      - name: Test (parity, edge cases, loader, /health)
+        run: dotnet test --solution server/EngineTwin.sln -c Release --no-build --report-xunit-trx --results-directory test-results
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-${{ matrix.os }}
+          path: test-results
+          if-no-files-found: warn
