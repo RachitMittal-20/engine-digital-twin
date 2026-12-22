@@ -1,7 +1,10 @@
+using System.Diagnostics;
 using EngineTwin.Api.Data;
 using EngineTwin.Api.Inference;
 using EngineTwin.Core.Fleet;
 using EngineTwin.Core.Health;
+using EngineTwin.Core.Models;
+using EngineTwin.Core.Prediction;
 using EngineTwin.Tests.Support;
 
 namespace EngineTwin.Tests;
@@ -14,7 +17,9 @@ namespace EngineTwin.Tests;
 public sealed class RealFleetTests
 {
     // Builds the real fleet exactly as FleetReplayService does: staged slots, the other test engines as the reserve.
-    private static (FleetSimulator Simulator, IReadOnlyList<FleetSlot> Slots, OnnxRulPredictor Onnx, FleetOptions Options) RealFleet()
+    // The back-fill (ADR-0024) goes through ONNX too, or through <backfill> when a test wants to time it.
+    private static (FleetSimulator Simulator, IReadOnlyList<FleetSlot> Slots, OnnxRulPredictor Onnx, FleetOptions Options) RealFleet(
+        Func<OnnxRulPredictor, IRulPredictor>? backfill = null)
     {
         var raw = Artifacts.RawDataDirectory();
         Assert.SkipWhen(raw is null || !File.Exists(Path.Combine(raw, "test_FD003.txt")),
@@ -29,7 +34,7 @@ public sealed class RealFleetTests
         var reserve = candidates.Where(c => !inFleet.Contains(c.Unit)).ToArray();
 
         var onnx = new OnnxRulPredictor(Artifacts.Spec, Artifacts.ModelPath);
-        return (FleetFixtures.Simulator(slots, onnx, options, reserve), slots, onnx, options);
+        return (FleetFixtures.Simulator(slots, onnx, options, reserve, backfill?.Invoke(onnx) ?? onnx), slots, onnx, options);
     }
 
     private static Dictionary<HealthStatus, int> Mix(TickResult tick) =>
@@ -93,5 +98,77 @@ public sealed class RealFleetTests
         TestContext.Current.TestOutputHelper?.WriteLine($"MIX swaps in 500 ticks={swaps}, reserve={sim.ReserveCount}");
 
         Assert.True(swaps > 50, $"only {swaps} engines were serviced in 500 ticks; the test would prove nothing");
+    }
+
+    [Fact]
+    public void Join_cost_of_the_backfill_on_the_real_fleet()
+    {
+        // Measures what ADR-0024 adds: the opening back-fill of 20 engines, and the cost of a tick on which an engine
+        // joins versus one on which nobody does. Printed for docs/performance.md; the only assertions are sanity checks.
+        var timer = (StopwatchPredictor?)null;
+        var (sim, _, onnx, _) = RealFleet(o => timer = new StopwatchPredictor(o));
+        using var _ = onnx;
+
+        // Warm the ONNX session first, so the opening figure is not the one-off session start-up.
+        onnx.PredictBatch([new FeatureVector(1, 1, new double[Artifacts.Spec.FeatureCount])]);
+
+        var started = Stopwatch.GetTimestamp();
+        var opening = sim.Start(DateTimeOffset.UnixEpoch);
+        var openingMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        var openingRows = opening.Backfills.Sum(b => b.Points.Count);
+        var (rows0, onnx0) = timer!.Calls.Single();
+
+        Assert.Equal(20, opening.Backfills.Count);
+        Assert.Equal(openingRows, rows0);
+        Assert.All(opening.Backfills, b => Assert.Equal(1, b.Points[0].Cycle)); // every chart starts at cycle 1
+
+        var quiet = new List<double>();
+        var joining = new List<double>();
+        var joinRows = new List<int>();
+        var joinOnnx = new List<double>();
+        for (var i = 1; i <= 500; i++)
+        {
+            var calls = timer.Calls.Count;
+            var t0 = Stopwatch.GetTimestamp();
+            var tick = sim.Tick(DateTimeOffset.UnixEpoch);
+            var ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
+            if (tick.Backfills.Count == 0)
+            {
+                quiet.Add(ms);
+                continue;
+            }
+            joining.Add(ms);
+            joinRows.Add(tick.Backfills.Sum(b => b.Points.Count));
+            joinOnnx.Add(timer.Calls[calls].Ms); // the one back-fill call of this tick
+            Assert.Equal(calls + 1, timer.Calls.Count);
+        }
+
+        static string P(List<double> v) =>
+            v.Count == 0 ? "n/a" : $"p50={Pct(v, 0.50):F2} p95={Pct(v, 0.95):F2} max={v.Max():F2}";
+        static double Pct(List<double> v, double p) => LatencyTracker.Percentile(v.Order().ToArray(), p);
+
+        var output = TestContext.Current.TestOutputHelper;
+        output?.WriteLine($"JOIN opening: {openingRows} back-filled cycles for 20 engines; Start() total {openingMs:F2} ms, of which the back-fill ONNX call {onnx0:F2} ms");
+        output?.WriteLine($"JOIN ticks without a join: n={quiet.Count} {P(quiet)} ms");
+        output?.WriteLine($"JOIN ticks with a join: n={joining.Count} {P(joining)} ms; back-fill ONNX call {P(joinOnnx)} ms");
+        output?.WriteLine($"JOIN rows per joining tick: min={joinRows.DefaultIfEmpty().Min()} median={(joinRows.Count > 0 ? joinRows.Order().ElementAt(joinRows.Count / 2) : 0)} max={joinRows.DefaultIfEmpty().Max()}");
+
+        Assert.NotEmpty(joining);
+    }
+
+    // Wraps a predictor and records (rows, milliseconds) of every batched call. Used by the join-cost test only.
+    private sealed class StopwatchPredictor(IRulPredictor inner) : IRulPredictor
+    {
+        public List<(int Rows, double Ms)> Calls { get; } = [];
+
+        public RulPrediction Predict(FeatureVector features) => PredictBatch([features])[0];
+
+        public IReadOnlyList<RulPrediction> PredictBatch(IReadOnlyList<FeatureVector> features)
+        {
+            var t0 = Stopwatch.GetTimestamp();
+            var result = inner.PredictBatch(features);
+            Calls.Add((features.Count, Stopwatch.GetElapsedTime(t0).TotalMilliseconds));
+            return result;
+        }
     }
 }

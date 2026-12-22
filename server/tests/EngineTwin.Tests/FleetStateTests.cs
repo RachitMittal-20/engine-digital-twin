@@ -74,9 +74,10 @@ public sealed class FleetStateTests
         PublishTick(state, sim.Tick(Now));       // restart at cycle 25, lifecycle 2
         state.TryGetHistory(1, null, out var lifecycle, out var after);
 
-        Assert.Equal([39, 40], before.Select(p => p.Cycle));
+        // Both lives start at cycle 1: the opening and the restart are back-filled (ADR-0024).
+        Assert.Equal(Enumerable.Range(1, 40), before.Select(p => p.Cycle));
         Assert.Equal(2, lifecycle);
-        Assert.Equal([25], after.Select(p => p.Cycle));
+        Assert.Equal(Enumerable.Range(1, 25), after.Select(p => p.Cycle));
     }
 
     [Fact]
@@ -87,7 +88,7 @@ public sealed class FleetStateTests
         var state = State(10);
         PublishTick(state, sim.Start(Now));
         PublishTick(state, sim.Tick(Now));
-        state.TryGetHistory(1, null, out var lifecycle, out var points);
+        state.TryGetHistory(1, 2, out var lifecycle, out var points); // the newest two: the opening cycle and one tick
 
         var dto = FleetMapper.ToHistory(1, lifecycle, points, ["s2"]);
 

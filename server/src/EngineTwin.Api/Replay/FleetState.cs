@@ -15,11 +15,12 @@ public sealed record HistoryPoint(int Cycle, double Rul, double TrueRul, double 
 
 /// <summary>
 /// In-memory, thread-safe state of the live fleet (ADR-0018): the latest state of every engine plus the last
-/// <see cref="ReplayOptions.HistoryLength"/> cycles of each engine for charts.
+/// <see cref="ReplayOptions.HistoryLength"/> cycles of each engine for charts. An engine that joins arrives with its
+/// earlier cycles back-filled (ADR-0024), so its history starts at cycle 1, not at the cycle it joined.
 ///
 /// One writer (FleetReplayService, once per tick through <see cref="Publish"/>), many readers (REST endpoints, the hub).
 /// The latest state is an immutable object swapped atomically, so readers never see half a tick. The history rings
-/// sit behind one lock; a read copies at most 200 small records.
+/// sit behind one lock; a read copies at most HistoryLength (default 500) small records.
 /// </summary>
 public sealed class FleetState
 {
@@ -53,8 +54,9 @@ public sealed class FleetState
 
     /// <summary>
     /// Stores a finished tick: swaps in the new latest state and appends each running engine's new cycle to its history.
-    /// A new lifecycle (the engine restarted after service) starts a fresh history, so charts never join two lives;
-    /// engines that left the fleet are dropped.
+    /// A joining engine's back-fill (ADR-0024) replaces its history first, so its ring holds cycles 1..start before the
+    /// live cycles follow. A new lifecycle (the engine restarted after service) starts a fresh history, so charts never
+    /// join two lives; engines that left the fleet are dropped.
     /// Called by FleetReplayService only.
     /// </summary>
     public void Publish(TickResult tick, FleetSnapshotDto snapshot)
@@ -68,6 +70,17 @@ public sealed class FleetState
                 var live = tick.Engines.Select(e => e.Unit).ToHashSet();
                 foreach (var gone in _history.Keys.Where(u => !live.Contains(u)).ToArray())
                     _history.Remove(gone);
+            }
+
+            // Back-fill before the live cycle (ADR-0024): the ring starts over with cycles 1..start-1 of this life.
+            // The ring keeps the newest HistoryLength points, so a back-fill longer than that keeps its tail.
+            foreach (var b in tick.Backfills)
+            {
+                if (!_history.TryGetValue(b.Unit, out var seeded))
+                    _history[b.Unit] = seeded = new Ring(_historyLength);
+                seeded.Clear(b.Lifecycle);
+                foreach (var p in b.Points)
+                    seeded.Add(new HistoryPoint(p.Cycle, p.Rul, p.TrueRul, p.Health, p.Reading));
             }
 
             foreach (var e in tick.Engines)

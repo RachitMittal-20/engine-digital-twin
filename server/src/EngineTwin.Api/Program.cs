@@ -57,7 +57,7 @@ builder.Services.AddOptions<ReplayOptions>().Bind(builder.Configuration.GetSecti
 builder.Services.AddOptions<FleetOptions>().Bind(builder.Configuration.GetSection("Fleet"));
 builder.Services.AddSingleton(TimeProvider.System);                 // the one clock; tests can replace it
 builder.Services.AddSingleton<ReplayClock>();                       // speed, shared by POST /api/replay/speed and the loop
-builder.Services.AddSingleton<FleetState>();                        // latest state + last 200 cycles per engine
+builder.Services.AddSingleton<FleetState>();                        // latest state + last 500 cycles per engine (ADR-0024)
 builder.Services.AddSingleton<LatencyTracker>();                    // rolling p50/p95 of the ONNX call
 builder.Services.AddSingleton(sp => new TimedRulPredictor(          // the simulator's predictor: ONNX + Stopwatch
     sp.GetRequiredService<OnnxRulPredictor>(), sp.GetRequiredService<LatencyTracker>()));

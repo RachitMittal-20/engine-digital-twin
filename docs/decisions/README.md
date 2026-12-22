@@ -21,9 +21,10 @@ This folder holds the architecture decision records (ADRs) for Engine Digital Tw
 | [0015](0015-root-cause-vs-derived-and-30-cycle-margin.md) | Root-cause vs derived components; 30-cycle safety margin | Step 3 follow-up | Accepted |
 | [0016](0016-replay-the-test-set.md) | Replay the FD003 test set, not the training set | Step 4 | Accepted |
 | [0017](0017-tick-and-batch-prediction.md) | One tick loop, one batched ONNX call per tick, speed changes the interval | Step 4 | Superseded by ADR-0021 (in part) |
-| [0018](0018-snapshot-vs-history-payload.md) | Compact snapshot pushed every tick; history only on request | Step 4 | Accepted |
+| [0018](0018-snapshot-vs-history-payload.md) | Compact snapshot pushed every tick; history only on request | Step 4 | Superseded by ADR-0024 (in part) |
 | [0019](0019-staggered-fleet-staging.md) | Stage the opening fleet from true-RUL targets, with a minimum runway | Step 4 | Superseded by ADR-0021 (in part) |
 | [0020](0020-openapi-swagger-and-dev-cors.md) | OpenAPI and Swagger UI, and CORS, in Development only | Step 4 | Accepted |
 | [0021](0021-rotate-in-a-fresh-engine-when-one-finishes.md) | Rotate in a fresh test engine when one finishes; aim for the emptiest ladder rung | Step 4 follow-up | Accepted |
 | [0022](0022-troubleshooting-decision-trees-in-json.md) | Troubleshooting trees as a JSON data file with a generic walker and a fixed rule vocabulary | Step 5 | Accepted |
 | [0023](0023-questpdf-for-engine-reports.md) | QuestPDF (Community licence) for the engine report, with charts drawn as SVG | Step 5 | Accepted |
+| [0024](0024-backfill-history-when-an-engine-joins.md) | Back-fill an engine's history from cycle 1 when it joins, in one batched call; keep 500 cycles | Step 5 follow-up | Accepted |

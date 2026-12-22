@@ -22,15 +22,21 @@ public static class FleetFixtures
         return new EngineTrajectory(unit, EngineHistory.Create(unit, readings), trueRulAtEnd);
     }
 
-    /// <summary>Builds a simulator over the given slots with real Core services and the given predictor. A reserve turns rotation on (ADR-0021).</summary>
+    /// <summary>
+    /// Builds a simulator over the given slots with real Core services and the given predictor. A reserve turns rotation
+    /// on (ADR-0021). The back-fill (ADR-0024) goes to <paramref name="backfill"/>, or to a separate CountingPredictor when
+    /// null, as in the app (where it is the untimed ONNX predictor). So <paramref name="predictor"/>'s BatchSizes still
+    /// list exactly one call per tick; back-fill tests pass their own predictor to inspect.
+    /// </summary>
     public static FleetSimulator Simulator(
-        IReadOnlyList<FleetSlot> slots, IRulPredictor predictor, FleetOptions? options = null, IReadOnlyList<EngineTrajectory>? reserve = null)
+        IReadOnlyList<FleetSlot> slots, IRulPredictor predictor, FleetOptions? options = null, IReadOnlyList<EngineTrajectory>? reserve = null,
+        IRulPredictor? backfill = null)
     {
         var map = HealthFixtures.RealMap;
         return new FleetSimulator(
             slots, map, new FeatureBuilder(Artifacts.Spec), predictor,
             new AnomalyDetector(map), new HealthScorer(map, Artifacts.Spec.RulCap), new MaintenancePlanner(),
-            options ?? new FleetOptions(), reserve);
+            options ?? new FleetOptions(), reserve, backfill ?? new CountingPredictor());
     }
 
     /// <summary>A slot that starts at <paramref name="startCycle"/>.</summary>

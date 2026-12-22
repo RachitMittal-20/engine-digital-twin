@@ -44,6 +44,24 @@ public sealed record EngineState(
     public int Cycle => Assessment.Cycle;
 }
 
+/// <summary>One back-filled cycle: what the live loop would have shown at that cycle had the engine been in the fleet then.</summary>
+/// <param name="Cycle">Cycle number.</param>
+/// <param name="Rul">Predicted RUL (clamped), from the same model and features as a live tick.</param>
+/// <param name="TrueRul">Ground-truth RUL at this cycle. For charts only.</param>
+/// <param name="Health">Engine health 0 to 100, with the anomalies active at this cycle.</param>
+/// <param name="Reading">The raw sensor row; shared with the loaded data, not copied.</param>
+public sealed record BackfillPoint(int Cycle, double Rul, double TrueRul, double Health, SensorReading Reading);
+
+/// <summary>
+/// History of the cycles an engine lived before it joined the fleet (ADR-0024): cycles 1 to its start cycle minus one.
+/// The joining cycle itself is the engine's normal state in <see cref="TickResult.Engines"/>. Consumed by FleetState.Publish,
+/// which seeds the engine's chart history with it.
+/// </summary>
+/// <param name="Unit">Engine id.</param>
+/// <param name="Lifecycle">The lifecycle these points belong to (1 for a fresh engine, 2+ after a restart).</param>
+/// <param name="Points">Oldest first; empty when the engine joins at cycle 1.</param>
+public sealed record HistoryBackfill(int Unit, int Lifecycle, IReadOnlyList<BackfillPoint> Points);
+
 /// <summary>The fleet after one tick.</summary>
 /// <param name="Tick">0 for the opening state, then 1, 2, ...</param>
 /// <param name="Time">The 'now' passed in by the caller (also used for service dates).</param>
@@ -52,6 +70,12 @@ public sealed record EngineState(
 /// <param name="Plan">Ranked service schedule over the engines that are Running (Serviced engines are not planned).</param>
 public sealed record TickResult(long Tick, DateTimeOffset Time, IReadOnlyList<EngineState> Engines, IReadOnlyList<ServiceEvent> Events, IReadOnlyList<ServiceRecommendation> Plan)
 {
+    /// <summary>
+    /// History back-filled for every engine that joined the fleet at this tick (ADR-0024): all 20 at tick 0, a
+    /// replacement after a swap, an engine restarting after service. Empty on most ticks.
+    /// </summary>
+    public IReadOnlyList<HistoryBackfill> Backfills { get; init; } = [];
+
     /// <summary>Convenience for tests and callers with no events (the opening state).</summary>
     public TickResult(long tick, DateTimeOffset time, IReadOnlyList<EngineState> engines, IReadOnlyList<ServiceRecommendation> plan)
         : this(tick, time, engines, [], plan)
@@ -69,6 +93,11 @@ public sealed record TickResult(long Tick, DateTimeOffset Time, IReadOnlyList<En
 /// <see cref="ServiceEvent"/> is raised on that tick. The fleet therefore never fills up with restarted early-life
 /// engines, and its Healthy/Watch/Critical mix stays close to the opening mix however long the demo runs.
 ///
+/// Back-fill (ADR-0024): an engine that joins (at <see cref="Start"/>, as a replacement, or restarting after service)
+/// also gets its cycles 1 to start-1 scored, so its charts have a full history from the moment it appears. All engines
+/// joining on one tick share ONE extra batched model call, made through the back-fill predictor so it does not
+/// distort the per-tick latency figure.
+///
 /// Pure with respect to I/O: the clock arrives as an argument, data arrives as <see cref="FleetSlot"/>s and
 /// <see cref="EngineTrajectory"/>s, and the model is an interface. Not thread-safe: FleetReplayService calls it from its
 /// single tick loop only; readers use FleetState.
@@ -82,6 +111,7 @@ public sealed class FleetSimulator
 
     private readonly FeatureBuilder _features;
     private readonly IRulPredictor _predictor;
+    private readonly IRulPredictor _backfillPredictor;
     private readonly AnomalyDetector _detector;
     private readonly HealthScorer _scorer;
     private readonly MaintenancePlanner _planner;
@@ -95,6 +125,8 @@ public sealed class FleetSimulator
     /// Builds the simulator. Nothing is predicted until <see cref="Start"/>.
     /// <paramref name="reserve"/> holds the test engines that are NOT in the fleet: replacements are drawn from it. Null or
     /// empty turns rotation off, and a finished engine restarts from <see cref="FleetOptions.RestartCycle"/> (step 4 behaviour).
+    /// <paramref name="backfillPredictor"/> scores the history of joining engines (ADR-0024); null uses <paramref name="predictor"/>.
+    /// The Api passes the untimed ONNX predictor here, so the per-tick latency tracker sees tick calls only.
     /// </summary>
     public FleetSimulator(
         IReadOnlyList<FleetSlot> slots,
@@ -105,12 +137,14 @@ public sealed class FleetSimulator
         HealthScorer scorer,
         MaintenancePlanner planner,
         FleetOptions options,
-        IReadOnlyList<EngineTrajectory>? reserve = null)
+        IReadOnlyList<EngineTrajectory>? reserve = null,
+        IRulPredictor? backfillPredictor = null)
     {
         ArgumentNullException.ThrowIfNull(slots);
         ArgumentNullException.ThrowIfNull(map);
         _features = features ?? throw new ArgumentNullException(nameof(features));
         _predictor = predictor ?? throw new ArgumentNullException(nameof(predictor));
+        _backfillPredictor = backfillPredictor ?? _predictor;
         _detector = detector ?? throw new ArgumentNullException(nameof(detector));
         _scorer = scorer ?? throw new ArgumentNullException(nameof(scorer));
         _planner = planner ?? throw new ArgumentNullException(nameof(planner));
@@ -148,7 +182,8 @@ public sealed class FleetSimulator
         _tick = 0;
         foreach (var run in _runs)
             run.BeginAt(run.Slot.StartCycle, _detector);
-        return Evaluate(now, _runs.ToList(), new Dictionary<int, IReadOnlyList<AnomalyEvent>>(), []);
+        var backfills = Backfill(_runs); // every engine joins at tick 0
+        return Evaluate(now, _runs.ToList(), new Dictionary<int, IReadOnlyList<AnomalyEvent>>(), []) with { Backfills = backfills };
     }
 
     /// <summary>
@@ -165,6 +200,7 @@ public sealed class FleetSimulator
         var toEvaluate = new List<EngineRun>(_runs.Count);
         var raised = new Dictionary<int, IReadOnlyList<AnomalyEvent>>();
         var events = new List<ServiceEvent>();
+        var joined = new List<EngineRun>(); // engines that (re)started this tick: they get a back-fill (ADR-0024)
 
         foreach (var run in _runs)
         {
@@ -175,6 +211,7 @@ public sealed class FleetSimulator
 
                 run.Lifecycle++;
                 run.BeginAt(_options.RestartCycle, _detector); // early cycles again, fresh anomaly state
+                joined.Add(run);
                 toEvaluate.Add(run);
                 continue;
             }
@@ -185,6 +222,7 @@ public sealed class FleetSimulator
                 if (TryReplace(run) is { } serviceEvent)
                 {
                     events.Add(serviceEvent); // a different engine now sits in this slot, already evaluated below
+                    joined.Add(run);
                     toEvaluate.Add(run);
                     continue;
                 }
@@ -207,7 +245,46 @@ public sealed class FleetSimulator
         if (events.Count > 0)
             _runs.Sort((a, b) => a.Unit.CompareTo(b.Unit));
 
-        return Evaluate(now, toEvaluate, raised, events);
+        var backfills = Backfill(joined);
+        return Evaluate(now, toEvaluate, raised, events) with { Backfills = backfills };
+    }
+
+    // Scores cycles 1..Count-1 of every joining engine with ONE batched call (ADR-0024). Each back-filled cycle is
+    // computed exactly as a live tick at that cycle would have been: the same features (BuildAll row t equals
+    // Build(Take(t + 1)), no look-ahead), the same model, the same baseline and the anomalies active at that cycle,
+    // captured by BeginAt while it replayed the tracker. Called by Start and Tick, before Evaluate.
+    private IReadOnlyList<HistoryBackfill> Backfill(IReadOnlyList<EngineRun> joined)
+    {
+        if (joined.Count == 0)
+            return [];
+
+        var rows = new List<FeatureVector>();
+        foreach (var run in joined.Where(r => r.Count > 1))
+            rows.AddRange(_features.BuildAll(run.Slot.Trajectory.Full.Take(run.Count - 1)));
+
+        // THE back-fill call of this tick: every row of every engine that joined, in one [rows, 64] batch.
+        var predictions = rows.Count > 0 ? _backfillPredictor.PredictBatch(rows) : [];
+        if (predictions.Count != rows.Count)
+            throw new InvalidOperationException($"back-fill predictor returned {predictions.Count} results for {rows.Count} rows");
+
+        var result = new HistoryBackfill[joined.Count];
+        var offset = 0;
+        for (var j = 0; j < joined.Count; j++)
+        {
+            var run = joined[j];
+            var full = run.Slot.Trajectory.Full;
+            var points = new BackfillPoint[Math.Max(0, run.Count - 1)];
+            for (var c = 1; c <= points.Length; c++)
+            {
+                var prediction = predictions[offset + c - 1];
+                var assessment = _scorer.Assess(full.Take(c), run.Baseline!, prediction, run.ActiveBefore[c - 1]);
+                points[c - 1] = new BackfillPoint(c, assessment.Rul, run.Slot.Trajectory.TrueRulAt(c), assessment.Score, full.Readings[c - 1]);
+            }
+            offset += points.Length;
+            run.ActiveBefore = []; // only needed once; frees the per-cycle anomaly lists
+            result[j] = new HistoryBackfill(run.Unit, run.Lifecycle, points);
+        }
+        return result;
     }
 
     // Swaps a finished engine for the reserve engine that is closest to the emptiest rung of the target ladder (ADR-0021).
@@ -293,9 +370,13 @@ public sealed class FleetSimulator
         public AnomalyTracker? Tracker { get; private set; }
         public EngineState? State { get; set; }
 
+        // Anomalies active after each cycle 1..Count-1, recorded by BeginAt for the back-fill (ADR-0024), then cleared.
+        public IReadOnlyList<IReadOnlyList<AnomalyEvent>> ActiveBefore { get; set; } = [];
+
         // Puts the engine at <count> recorded cycles. The baseline always comes from cycles 1..20 of the trajectory
         // (the healthy early life); the tracker replays the cycles before <count> silently, so anomalies already
-        // active at that point are known, but not announced as "new".
+        // active at that point are known, but not announced as "new". The active set after each earlier cycle is kept
+        // for the back-fill, so a back-filled cycle carries the same anomaly penalty a live tick would have.
         public void BeginAt(int count, AnomalyDetector detector)
         {
             Count = Math.Min(count, Length);
@@ -303,8 +384,14 @@ public sealed class FleetSimulator
             PauseLeft = 0;
             Baseline ??= BaselineProfile.FromHistory(Slot.Trajectory.Full, _map);
             Tracker = detector.CreateTracker(Baseline);
+            var activeBefore = new IReadOnlyList<AnomalyEvent>[Math.Max(0, Count - 1)];
             for (var i = 0; i < Count; i++)
+            {
                 Tracker.Observe(Slot.Trajectory.Full.Readings[i]);
+                if (i < activeBefore.Length)
+                    activeBefore[i] = Tracker.Active;
+            }
+            ActiveBefore = activeBefore;
         }
 
         // A different engine takes over the slot: its own baseline, a fresh anomaly state, first lifecycle.

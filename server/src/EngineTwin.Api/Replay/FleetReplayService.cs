@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using EngineTwin.Api.Data;
 using EngineTwin.Api.Inference;
 using EngineTwin.Core.Features;
@@ -15,6 +16,10 @@ namespace EngineTwin.Api.Replay;
 /// empty fleet. Then, once per tick, it advances the <see cref="FleetSimulator"/> (one batched ONNX call), stores the
 /// result in <see cref="FleetState"/> and pushes a compact snapshot to every SignalR client.
 ///
+/// Engines that join (all of them at start, a replacement after a swap) arrive with cycles 1..start-1 back-filled in
+/// one extra batched call (ADR-0024). That call goes to the untimed <see cref="OnnxRulPredictor"/>, so the latency
+/// tracker behind GET /api/model keeps measuring the per-tick call only.
+///
 /// The tick interval is read after every tick, so POST /api/replay/speed takes effect on the next one.
 /// </summary>
 public sealed class FleetReplayService : BackgroundService
@@ -25,6 +30,7 @@ public sealed class FleetReplayService : BackgroundService
     private readonly FleetState _state;
     private readonly IHubContext<FleetHub, IFleetClient> _hub;
     private readonly TimedRulPredictor _predictor;
+    private readonly OnnxRulPredictor _backfillPredictor;
     private readonly LatencyTracker _latency;
     private readonly FeatureBuilder _features;
     private readonly ComponentMap _map;
@@ -43,6 +49,7 @@ public sealed class FleetReplayService : BackgroundService
         FleetState state,
         IHubContext<FleetHub, IFleetClient> hub,
         TimedRulPredictor predictor,
+        OnnxRulPredictor backfillPredictor,
         LatencyTracker latency,
         FeatureBuilder features,
         ComponentMap map,
@@ -58,6 +65,7 @@ public sealed class FleetReplayService : BackgroundService
         _state = state;
         _hub = hub;
         _predictor = predictor;
+        _backfillPredictor = backfillPredictor;
         _latency = latency;
         _features = features;
         _map = map;
@@ -95,11 +103,18 @@ public sealed class FleetReplayService : BackgroundService
         // Every test engine that is not in the fleet is a possible replacement (ADR-0021).
         var inFleet = slots.Select(s => s.Trajectory.Unit).ToHashSet();
         var reserve = candidates.Where(c => !inFleet.Contains(c.Unit)).ToArray();
-        _simulator = new FleetSimulator(slots, _map, _features, _predictor, _detector, _scorer, _planner, _fleet, reserve);
+        _simulator = new FleetSimulator(slots, _map, _features, _predictor, _detector, _scorer, _planner, _fleet, reserve, _backfillPredictor);
 
+        // Opening state plus the back-fill of all engines (ADR-0024), timed for the start-up log (docs/performance.md).
+        var started = Stopwatch.GetTimestamp();
         var opening = _simulator.Start(_time.GetUtcNow());
         Publish(opening);
+        var openingMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         _latency.Reset(); // the first ONNX call includes session warm-up; do not let it distort p95
+
+        _log.LogInformation(
+            "Opening fleet with back-fill: {Rows} history cycles for {Engines} engines scored in {Ms:F1} ms (one batched back-fill call, includes ONNX warm-up)",
+            opening.Backfills.Sum(b => b.Points.Count), opening.Backfills.Count, openingMs);
 
         _log.LogInformation(
             "Replaying {Count} {Dataset} test engines ({Reserve} in reserve) from {Dir}; tick {Interval} ms at {Speed}x; opening mix: {Healthy} Healthy, {Watch} Watch, {Critical} Critical",
@@ -121,6 +136,9 @@ public sealed class FleetReplayService : BackgroundService
                 {
                     var tick = _simulator!.Tick(_time.GetUtcNow());
                     var snapshot = Publish(tick);
+                    if (tick.Backfills.Count > 0)
+                        _log.LogDebug("Back-filled {Rows} cycles for joining engines {Units}",
+                            tick.Backfills.Sum(b => b.Points.Count), string.Join(",", tick.Backfills.Select(b => b.Unit)));
                     await _hub.Clients.All.Snapshot(snapshot); // push the compact snapshot to every dashboard
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)

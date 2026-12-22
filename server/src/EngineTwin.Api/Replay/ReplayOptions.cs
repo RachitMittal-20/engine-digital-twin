@@ -28,8 +28,11 @@ public sealed record ReplayOptions
     /// <summary>Speed multiplier at startup. Change it at run time with POST /api/replay/speed.</summary>
     public double Speed { get; init; } = 1.0;
 
-    /// <summary>Cycles of history kept per engine for charts (ADR-0018).</summary>
-    public int HistoryLength { get; init; } = 200;
+    /// <summary>
+    /// Cycles of history kept per engine for charts (ADR-0018). 500 since ADR-0024: the longest FD003 test trajectory is
+    /// 475 cycles, so a back-filled engine keeps its whole life from cycle 1.
+    /// </summary>
+    public int HistoryLength { get; init; } = 500;
 
     /// <summary>Throws <see cref="ArgumentException"/> for settings that cannot work.</summary>
     public void Validate()

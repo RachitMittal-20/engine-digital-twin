@@ -160,3 +160,34 @@ Measured by running the API (`dotnet run -c Release`, `ASPNETCORE_ENVIRONMENT=De
 | Steps in the shipped troubleshooting file | 59 nodes: 31 decision (24 with an auto rule, 7 for the technician) and 28 leaves | counted from `Data/troubleshooting.json` |
 | HPC session for engine 98 at cycle 165 (Critical): steps answered by data | 3 of 4 (T30 +2.3 std, P30 -3.9, Ps30 +4.0); the fourth, a borescope check, waits for the technician | `GET /api/troubleshoot/98/Hpc` |
 
+## Back-fill when an engine joins the fleet (ADR-0024, 2026-12-23)
+
+Measured by `RealFleetTests.Join_cost_of_the_backfill_on_the_real_fleet` (needs `data/raw/`, skipped in CI) on a Mac with an Apple M1 (macOS arm64), .NET SDK 10.0.405, ONNX Runtime 1.32.0: the real FD003 test set, the shipped model, every option at its default, the ONNX session warmed with one call first. The simulator is ticked directly (no timer), 500 ticks. **Two runs on one machine; the table shows the first, the second is in brackets where it differed. Not repeated on Windows.** Timings are a `Stopwatch` around `FleetSimulator.Start` / `Tick` (features, the batched calls, health scoring and planning) and around the back-fill `PredictBatch` call alone.
+
+Reproduce:
+
+```
+dotnet test --solution server/EngineTwin.sln -c Release --output Detailed --show-live-output on -- --filter-class EngineTwin.Tests.RealFleetTests
+```
+
+| What | Result |
+|---|---|
+| Opening back-fill: cycles scored for the 20 engines | 3,278 |
+| `Start()` in total (back-fill plus tick 0), warm session | 24.04 ms (23.89) |
+| of which the one back-fill ONNX call (3,278 rows) | 7.46 ms (7.62) |
+| Ticks with no engine joining: n / p50 / p95 / max | 281 / 0.30 / 1.36 / 3.10 ms (p95 1.22, max 2.87) |
+| Ticks with an engine joining: n / p50 / p95 / max | 219 / 1.19 / 3.54 / 7.64 ms (1.07 / 3.36 / 7.36) |
+| Back-fill ONNX call on joining ticks: p50 / p95 / max | 0.18 / 0.62 / 4.31 ms (0.17 / 0.61 / 1.07) |
+| Back-filled rows per joining tick: min / median / max | 32 / 148 / 1,116 |
+| Status mix and swaps over the same 500 ticks | unchanged from the ADR-0021 table above (9/5/6 at tick 0, 276 swaps) |
+
+From the running API (`dotnet run -c Release`, Development, default settings, one start):
+
+| What | Result | Source |
+|---|---|---|
+| Opening back-fill, cold ONNX session (includes session warm-up) | 3,278 cycles for 20 engines in 90.6 ms | start-up log line of `FleetReplayService` |
+| History of an engine that joined at a late cycle, RUL + true RUL + health | 391 cycles from cycle 1, 7,067 bytes | `GET /api/engines/23/history` |
+| Same, plus 3 sensors (s2, s3, s11) | 15,158 bytes | `…/history?sensors=s2,s3,s11` |
+| History of an engine read twice, 153 cycles | starts at cycle 1, contiguous, 2,657 bytes | `GET /api/engines/20/history` |
+| Per-tick inference latency after the change (13 ticks only) | p50 0.722 ms, p95 0.837 ms | `GET /api/model` → `inference`; the back-fill call is not in this tracker |
+

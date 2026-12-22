@@ -38,7 +38,7 @@ public static class FleetEndpoints
             .WithName("GetEngine")
             .WithSummary("One engine in full, including per-sensor drift. Component health is indicative (ADR-0011).");
 
-        // GET /api/engines/{id}/history?sensors=s2,s3&last=100: columnar history for charts (up to the last 200 cycles).
+        // GET /api/engines/{id}/history?sensors=s2,s3&last=100: columnar history for charts (from cycle 1, up to the last 500 cycles; ADR-0024).
         api.MapGet("/engines/{id:int}/history", Results<Ok<EngineHistoryDto>, NotFound<string>, BadRequest<string>> (
                 int id, string? sensors, int? last, FleetState state) =>
             {
