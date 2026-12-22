@@ -1,13 +1,16 @@
 using EngineTwin.Api.Config;
+using EngineTwin.Api.Endpoints;
 using EngineTwin.Api.Inference;
+using EngineTwin.Api.Replay;
 using EngineTwin.Core.Features;
+using EngineTwin.Core.Fleet;
 using EngineTwin.Core.Health;
 using EngineTwin.Core.Maintenance;
 using EngineTwin.Core.Models;
 using EngineTwin.Core.Prediction;
 
-// Entry point of the ASP.NET Core minimal API. Step 2 wires up the model; step 3 adds the health, anomaly and planner
-// logic from Core. The replay, SignalR hub and REST endpoints follow in step 4.
+// Entry point of the ASP.NET Core minimal API. Step 2 wired the model, step 3 the health/anomaly/planner logic from Core.
+// Step 4 (this file) adds the live part: the replay service, the SignalR hub at /hubs/fleet and the REST endpoints.
 var builder = WebApplication.CreateBuilder(args);
 
 // Load the artifacts once at startup (from <output>/artifacts/, copied there by the csproj). Loading here,
@@ -33,11 +36,44 @@ builder.Services.AddSingleton<OnnxRulPredictor>(_ =>                // ONE Infer
 builder.Services.AddSingleton<IRulPredictor>(sp => sp.GetRequiredService<OnnxRulPredictor>());
 
 // Step 3 Core services. All stateless after construction; their constructors validate the options (fail fast).
-// Used by the replay service and the REST endpoints in step 4.
 builder.Services.AddSingleton(componentMap);
 builder.Services.AddSingleton(new AnomalyDetector(componentMap, anomalyOptions));
 builder.Services.AddSingleton(new HealthScorer(componentMap, spec.RulCap, healthOptions));
 builder.Services.AddSingleton(new MaintenancePlanner(plannerOptions));
+
+// ---- Step 4: live replay -------------------------------------------------------------------------------------------
+// "Replay" (timing, data folder) and "Fleet" (size, staggered starts, restart) are bound lazily through IOptions, so
+// values set by tests or environment variables are seen. Validation runs when FleetReplayService starts.
+builder.Services.AddOptions<ReplayOptions>().Bind(builder.Configuration.GetSection("Replay"));
+builder.Services.AddOptions<FleetOptions>().Bind(builder.Configuration.GetSection("Fleet"));
+builder.Services.AddSingleton(TimeProvider.System);                 // the one clock; tests can replace it
+builder.Services.AddSingleton<ReplayClock>();                       // speed, shared by POST /api/replay/speed and the loop
+builder.Services.AddSingleton<FleetState>();                        // latest state + last 200 cycles per engine
+builder.Services.AddSingleton<LatencyTracker>();                    // rolling p50/p95 of the ONNX call
+builder.Services.AddSingleton(sp => new TimedRulPredictor(          // the simulator's predictor: ONNX + Stopwatch
+    sp.GetRequiredService<OnnxRulPredictor>(), sp.GetRequiredService<LatencyTracker>()));
+builder.Services.AddSingleton(sp => MetricsDocument.Load(           // ml/artifacts/metrics.json for GET /api/model
+    sp.GetRequiredService<ArtifactPaths>(), sp.GetRequiredService<ILoggerFactory>().CreateLogger("Metrics")));
+builder.Services.AddHostedService<FleetReplayService>();
+
+builder.Services.AddSignalR();                                      // hub: /hubs/fleet (mapped below)
+
+// OpenAPI document (ADR-0020). Served and browsable in Development only.
+builder.Services.AddOpenApi();
+
+// CORS for the Vite dev server, in Development only. In any other environment no CORS policy exists at all, so
+// browsers block cross-origin calls (the built web app is meant to be served from the same origin, ADR-0001).
+const string DevCorsPolicy = "ViteDevServer";
+if (builder.Environment.IsDevelopment())
+{
+    var origins = builder.Configuration.GetSection("Cors:DevOrigins").Get<string[]>()
+                  ?? ["http://localhost:5173", "http://127.0.0.1:5173"];
+    builder.Services.AddCors(o => o.AddPolicy(DevCorsPolicy, p => p
+        .WithOrigins(origins)
+        .AllowAnyHeader()
+        .AllowAnyMethod()
+        .AllowCredentials())); // SignalR's negotiate call sends credentials; that requires explicit origins, never "*"
+}
 
 var app = builder.Build();
 
@@ -47,6 +83,14 @@ app.Logger.LogInformation("Loaded {Model} ({Type}, {Count} features) from {Path}
     spec.Model.File, spec.Model.Type, spec.FeatureCount, predictor.ModelPath);
 app.Logger.LogInformation("Loaded component map ({Components} components, {Sensors} sensors) from {Path}",
     componentMap.Components.Count, componentMap.Sensors.Count, componentMapPath);
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseCors(DevCorsPolicy);
+    app.MapOpenApi();                                               // GET /openapi/v1.json
+    app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "Engine Twin API v1")); // GET /swagger
+    app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
+}
 
 // GET /health: liveness plus a summary of the loaded model and component map. Checked by HealthEndpointTests.
 app.MapGet("/health", (FeatureSpec s, FeatureBuilder fb, ComponentMap map) => Results.Ok(new
@@ -58,7 +102,10 @@ app.MapGet("/health", (FeatureSpec s, FeatureBuilder fb, ComponentMap map) => Re
     window = s.Window,
     rulCap = s.RulCap,
     components = map.Components.Count,
-}));
+})).WithTags("Health");
+
+app.MapFleetApi();                                                  // /api/... (Endpoints/FleetEndpoints.cs)
+app.MapHub<FleetHub>("/hubs/fleet");                                // live snapshots (Replay/FleetHub.cs)
 
 app.Run();
 

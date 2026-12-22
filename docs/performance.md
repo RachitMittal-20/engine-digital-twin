@@ -112,3 +112,19 @@ A planned service is LATE when predicted RUL - margin > true RUL, i.e. the engin
 | All cycles with true RUL <= 125 | 5209 | 59.6% | 28.5% | 17.9% | 13.5% | 5.6% |
 
 **Late-service rate at the 30-cycle default, stated plainly.** Raising the margin from 20 to 30 cut late plans from 10.0% to 6.0% of engines at their last cycle (10 of 100 to 6 of 100), from 10.3% to 6.0% of cycles with true RUL <= 60, and from 13.5% to 5.6% of cycles with true RUL <= 125. **Late plans are not gone.** At margin 30, about 6 in 100 test engines would still be serviced after they fail, if the schedule were followed exactly. That is the cost of a point estimate with no prediction interval (test RMSE 15.63, mean error +2.07: `ml/artifacts/metrics.json`). It is acceptable for a demo on simulated data and not for a real fleet. The effect of 30 on how many engines are Immediate or High priority has not been measured.
+
+## Live replay: inference latency and payload sizes (step 4, 2026-12-22)
+
+Measured by running the API (`dotnet run -c Release`, `ASPNETCORE_ENVIRONMENT=Development`) on a Mac with an Apple M1 (macOS arm64), .NET SDK 10.0.405, ONNX Runtime 1.32.0, against the real FD003 test set. The replay ran at speed 20 (a 37.5 ms tick) for about 28 seconds, then `GET /api/model` and `GET /api/engines/{id}/history` were read with curl. **One run on one machine; not repeated on Windows.**
+
+| What | Result | Source |
+|---|---|---|
+| Inference latency of one batched call (20 rows × 64 features): p50 / p95 / max over the last 500 ticks | 0.529 ms / 0.840 ms / 2.465 ms | `GET /api/model` → `inference` (Stopwatch in `TimedRulPredictor`; tensor packing plus `InferenceSession.Run`; feature building is not included; the first, cold call is discarded) |
+| Fleet snapshot, 20 engines (what SignalR pushes each tick) | 4,476 to 4,704 bytes | `GET /api/fleet`, two reads |
+| One engine in full | 2,969 bytes | `GET /api/engines/1` |
+| History of one engine, 200 cycles, RUL + true RUL + health only | 3,389 bytes | `GET /api/engines/21/history` |
+| Same, plus 3 sensors (s2, s3, s11) | 7,534 bytes | `…/history?sensors=s2,s3,s11` |
+| Same, plus all 21 sensors | 30,602 bytes | `…/history?sensors=s1,…,s21` |
+| Opening mix of the staged fleet on the real test set (ADR-0019) | 9 Healthy / 5 Watch / 6 Critical | start-up log line of `FleetReplayService`; `RealFleetTests` asserts at least 3 of each |
+
+Speed 20 packs ticks closer together than the default 750 ms, so the latency above may differ slightly at speed 1. The sizes are uncompressed JSON as served by Kestrel.

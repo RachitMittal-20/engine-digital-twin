@@ -1,15 +1,16 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
+using EngineTwin.Tests.Support;
 
 namespace EngineTwin.Tests;
 
 /// <summary>
 /// Hosts the real Api in memory and calls GET /health. Passing proves the DI wiring in Program.cs, that the artifacts
 /// and Data/components.json were copied into the build output, that the ONNX model loads at startup, and that the
-/// component map validates against the feature spec (step 3, ADR-0011).
+/// component map validates against the feature spec (step 3, ADR-0011). Since step 4 the host also starts the replay
+/// service, so it needs a data folder: <see cref="FleetApiFactory"/> supplies a synthetic one.
 /// </summary>
-public sealed class HealthEndpointTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public sealed class HealthEndpointTests(FleetApiFactory factory) : IClassFixture<FleetApiFactory>
 {
     private sealed record HealthResponse(string Status, string Model, string ModelType, int FeatureCount, int Window, double RulCap, int Components);
 

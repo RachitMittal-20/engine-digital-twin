@@ -1,0 +1,137 @@
+using System.Text.Json;
+
+namespace EngineTwin.Api.Replay;
+
+// Wire shapes of the live API (ADR-0018). Plain records with string statuses, so the JSON needs no enum converters
+// and the TypeScript client (step 6+) can mirror them one to one. Built from Core types by FleetMapper.
+// Property names go out in camelCase (the ASP.NET Core and SignalR default).
+
+/// <summary>
+/// The compact message pushed to every dashboard each tick (SignalR "snapshot") and returned by GET /api/fleet.
+/// It holds the CURRENT state only, never history (ADR-0018).
+/// </summary>
+/// <param name="Tick">0 for the opening state, then 1, 2, ...</param>
+/// <param name="Time">Server time of the tick (UTC).</param>
+/// <param name="Speed">Replay speed multiplier in effect.</param>
+/// <param name="TickIntervalMs">Milliseconds until the next tick at that speed.</param>
+/// <param name="Counts">Engines per status, so the dashboard header needs no counting.</param>
+/// <param name="Engines">One entry per engine, in engine-id order.</param>
+public sealed record FleetSnapshotDto(
+    long Tick,
+    DateTimeOffset Time,
+    double Speed,
+    double TickIntervalMs,
+    StatusCountsDto Counts,
+    IReadOnlyList<EngineSnapshotDto> Engines);
+
+/// <summary>Number of engines in each status.</summary>
+public sealed record StatusCountsDto(int Healthy, int Watch, int Critical, int Serviced);
+
+/// <summary>One engine inside the snapshot: just enough for the fleet table and the twin's colours.</summary>
+/// <param name="Id">Engine id.</param>
+/// <param name="Cycle">Latest cycle.</param>
+/// <param name="TotalCycles">Length of this engine's test trajectory (for a progress bar).</param>
+/// <param name="Rul">Predicted remaining useful life in cycles, 1 decimal, within [0, rul_cap].</param>
+/// <param name="RulAtCap">True when the model sits at its cap: "no degradation visible yet", not a measured value (ADR-0005).</param>
+/// <param name="Health">Engine health 0 to 100, 1 decimal.</param>
+/// <param name="Status">"Healthy", "Watch", "Critical" or "Serviced".</param>
+/// <param name="Components">Component health 0 to 100 by id (Fan, Lpc, Hpc, Combustor, Hpt, Lpt, Nozzle). Indicative (ADR-0011).</param>
+/// <param name="NewAnomalies">Anomalies raised at this tick; empty most of the time.</param>
+public sealed record EngineSnapshotDto(
+    int Id,
+    int Cycle,
+    int TotalCycles,
+    double Rul,
+    bool RulAtCap,
+    double Health,
+    string Status,
+    IReadOnlyDictionary<string, double> Components,
+    IReadOnlyList<NewAnomalyDto> NewAnomalies);
+
+/// <summary>An anomaly raised at the current tick.</summary>
+public sealed record NewAnomalyDto(string Sensor, string Symbol, string Component, int Cycle, double Z);
+
+/// <summary>GET /api/engines/{id}: everything about one engine, including per-sensor drift. Sent on request only.</summary>
+public sealed record EngineDetailDto(
+    int Id,
+    int Cycle,
+    int TotalCycles,
+    int Lifecycle,
+    string Status,
+    double Rul,
+    bool RulAtCap,
+    double TrueRul,
+    double Health,
+    double RulScore,
+    double AnomalyPenalty,
+    string ComponentDisclaimer,
+    IReadOnlyList<ComponentDetailDto> Components,
+    IReadOnlyList<ActiveAnomalyDto> ActiveAnomalies,
+    ServiceRecommendationDto? Recommendation,
+    IReadOnlyDictionary<string, double> Sensors);
+
+/// <summary>One component with its role and the sensor drift behind its score.</summary>
+public sealed record ComponentDetailDto(
+    string Id, string Name, string Role, double Score, string Status, double Drift, IReadOnlyList<SensorDriftDto> Sensors);
+
+/// <summary>Signed smoothed z-score of one sensor as it counts towards a component.</summary>
+public sealed record SensorDriftDto(string Sensor, string Symbol, double Weight, double Z);
+
+/// <summary>An anomaly that is still active.</summary>
+public sealed record ActiveAnomalyDto(string Sensor, string Symbol, string Component, IReadOnlyList<string> Components, int FirstCycle, int Cycle, double Z);
+
+/// <summary>One line of the maintenance schedule (GET /api/maintenance, and inside an engine detail).</summary>
+public sealed record ServiceRecommendationDto(
+    int Rank,
+    int EngineId,
+    int CurrentCycle,
+    double PredictedRul,
+    int ServiceCycle,
+    int CyclesUntilService,
+    double DaysUntilService,
+    DateTimeOffset ServiceDate,
+    string Priority,
+    string Status,
+    double Health,
+    string Reason,
+    IReadOnlyList<string> AffectedDerived);
+
+/// <summary>GET /api/maintenance: the ranked schedule of the engines currently running.</summary>
+public sealed record MaintenanceDto(long Tick, DateTimeOffset Time, int SafetyMarginCycles, double CyclesPerDay, IReadOnlyList<ServiceRecommendationDto> Items);
+
+/// <summary>
+/// GET /api/engines/{id}/history (and the hub's GetHistory): columnar, so a sensor costs one array, not one object per
+/// cycle. Every array has the same length and index i is cycle Cycles[i].
+/// </summary>
+public sealed record EngineHistoryDto(
+    int Id,
+    int Lifecycle,
+    IReadOnlyList<int> Cycles,
+    IReadOnlyList<double> Rul,
+    IReadOnlyList<double> TrueRul,
+    IReadOnlyList<double> Health,
+    IReadOnlyDictionary<string, IReadOnlyList<double>> Sensors);
+
+/// <summary>POST /api/replay/speed body.</summary>
+public sealed record SpeedRequest(double Speed);
+
+/// <summary>POST /api/replay/speed answer.</summary>
+public sealed record SpeedDto(double Speed, double TickIntervalMs, double MinSpeed, double MaxSpeed);
+
+/// <summary>GET /api/model: what the dashboard's model card shows.</summary>
+/// <param name="Model">The loaded ONNX model.</param>
+/// <param name="Metrics">The content of ml/artifacts/metrics.json, untouched; null if the file was not found.</param>
+/// <param name="Inference">Live latency of the batched ONNX call, measured with a Stopwatch.</param>
+/// <param name="Health">Health bands and planner margin in force.</param>
+public sealed record ModelDto(ModelInfoDto Model, JsonElement? Metrics, InferenceDto Inference, HealthInfoDto Health);
+
+/// <summary>The loaded model's contract (feature_spec.json).</summary>
+public sealed record ModelInfoDto(string File, string Type, int FeatureCount, int Window, double RulCap, string InputName, string OutputName);
+
+/// <summary>Rolling inference latency. Milliseconds. Null values mean "no tick measured yet".</summary>
+public sealed record InferenceDto(
+    int WindowSize, int Samples, long TotalCalls, double? P50Ms, double? P95Ms, double? LastMs, double? MaxMs,
+    int FleetSize, string Measured);
+
+/// <summary>Health bands (ADR-0013) and the planner margin (ADR-0015).</summary>
+public sealed record HealthInfoDto(double HealthyMin, double WatchMin, int SafetyMarginCycles, double CyclesPerDay);

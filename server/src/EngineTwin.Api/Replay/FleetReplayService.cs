@@ -1,0 +1,171 @@
+using EngineTwin.Api.Data;
+using EngineTwin.Api.Inference;
+using EngineTwin.Core.Features;
+using EngineTwin.Core.Fleet;
+using EngineTwin.Core.Health;
+using EngineTwin.Core.Maintenance;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Options;
+
+namespace EngineTwin.Api.Replay;
+
+/// <summary>
+/// The live loop (ADR-0017). At start it loads the C-MAPSS TEST set (ADR-0016), picks the staggered fleet
+/// (ADR-0019) and publishes the opening state, all before the host begins serving, so GET /api/fleet never sees an
+/// empty fleet. Then, once per tick, it advances the <see cref="FleetSimulator"/> (one batched ONNX call), stores the
+/// result in <see cref="FleetState"/> and pushes a compact snapshot to every SignalR client.
+///
+/// The tick interval is read after every tick, so POST /api/replay/speed takes effect on the next one.
+/// </summary>
+public sealed class FleetReplayService : BackgroundService
+{
+    private readonly ReplayOptions _replay;
+    private readonly FleetOptions _fleet;
+    private readonly ReplayClock _clock;
+    private readonly FleetState _state;
+    private readonly IHubContext<FleetHub, IFleetClient> _hub;
+    private readonly TimedRulPredictor _predictor;
+    private readonly LatencyTracker _latency;
+    private readonly FeatureBuilder _features;
+    private readonly ComponentMap _map;
+    private readonly AnomalyDetector _detector;
+    private readonly HealthScorer _scorer;
+    private readonly MaintenancePlanner _planner;
+    private readonly TimeProvider _time;
+    private readonly ILogger<FleetReplayService> _log;
+    private FleetSimulator? _simulator;
+
+    /// <summary>All dependencies come from the container (see Program.cs).</summary>
+    public FleetReplayService(
+        IOptions<ReplayOptions> replay,
+        IOptions<FleetOptions> fleet,
+        ReplayClock clock,
+        FleetState state,
+        IHubContext<FleetHub, IFleetClient> hub,
+        TimedRulPredictor predictor,
+        LatencyTracker latency,
+        FeatureBuilder features,
+        ComponentMap map,
+        AnomalyDetector detector,
+        HealthScorer scorer,
+        MaintenancePlanner planner,
+        TimeProvider time,
+        ILogger<FleetReplayService> log)
+    {
+        _replay = replay.Value;
+        _fleet = fleet.Value;
+        _clock = clock;
+        _state = state;
+        _hub = hub;
+        _predictor = predictor;
+        _latency = latency;
+        _features = features;
+        _map = map;
+        _detector = detector;
+        _scorer = scorer;
+        _planner = planner;
+        _time = time;
+        _log = log;
+    }
+
+    /// <summary>
+    /// Loads the data and publishes tick 0 BEFORE starting the loop. Runs inside host startup, so a missing data
+    /// folder stops the app with a clear message instead of leaving an API that has no fleet.
+    /// </summary>
+    public override Task StartAsync(CancellationToken cancellationToken)
+    {
+        _replay.Validate();
+        _fleet.Validate();
+
+        var dataDirectory = ResolveDataDirectory(_replay.DataDirectory);
+        var testFile = Path.Combine(dataDirectory, $"test_{_replay.Dataset}.txt");
+        var rulFile = Path.Combine(dataDirectory, $"RUL_{_replay.Dataset}.txt");
+
+        // TEST set only (ADR-0016): the model never trained on these engines.
+        var histories = CmapssLoader.LoadFleet(testFile);
+        var trueRul = CmapssLoader.LoadTrueRul(rulFile);
+        var candidates = histories
+            .Select(h => trueRul.TryGetValue(h.Unit, out var end)
+                ? new EngineTrajectory(h.Unit, h, end)
+                : throw new InvalidDataException($"{rulFile} has no RUL for engine {h.Unit} of {testFile}"))
+            .ToArray();
+
+        var slots = FleetSelector.Select(candidates, _fleet);
+        _simulator = new FleetSimulator(slots, _map, _features, _predictor, _detector, _scorer, _planner, _fleet);
+
+        var opening = _simulator.Start(_time.GetUtcNow());
+        Publish(opening);
+        _latency.Reset(); // the first ONNX call includes session warm-up; do not let it distort p95
+
+        _log.LogInformation(
+            "Replaying {Count} {Dataset} test engines from {Dir}; tick {Interval} ms at {Speed}x; opening mix: {Healthy} Healthy, {Watch} Watch, {Critical} Critical",
+            slots.Count, _replay.Dataset, dataDirectory, _clock.BaseIntervalMs, _clock.Speed,
+            _state.Snapshot!.Counts.Healthy, _state.Snapshot.Counts.Watch, _state.Snapshot.Counts.Critical);
+
+        return base.StartAsync(cancellationToken);
+    }
+
+    /// <summary>The tick loop. A failing tick is logged and skipped so a demo keeps running.</summary>
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(_clock.Interval);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stoppingToken))
+            {
+                try
+                {
+                    var tick = _simulator!.Tick(_time.GetUtcNow());
+                    var snapshot = Publish(tick);
+                    await _hub.Clients.All.Snapshot(snapshot); // push the compact snapshot to every dashboard
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _log.LogError(ex, "Replay tick failed; skipping it");
+                }
+
+                timer.Period = _clock.Interval; // speed changes (POST /api/replay/speed) apply from the next tick
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Normal shutdown.
+        }
+    }
+
+    // Maps and stores a tick; returns the snapshot DTO for broadcasting.
+    private FleetSnapshotDto Publish(TickResult tick)
+    {
+        var snapshot = FleetMapper.ToSnapshot(tick, _clock.Speed, _clock.Interval.TotalMilliseconds);
+        _state.Publish(tick, snapshot);
+        return snapshot;
+    }
+
+    /// <summary>
+    /// The folder with test_FD003.txt: the configured one, or data/raw found by walking up from the executable (and
+    /// from the working directory) to the repo root, which has both data/raw and ml/.
+    /// </summary>
+    internal static string ResolveDataDirectory(string? configured)
+    {
+        if (!string.IsNullOrWhiteSpace(configured))
+        {
+            var full = Path.GetFullPath(Path.IsPathRooted(configured) ? configured : Path.Combine(AppContext.BaseDirectory, configured));
+            return Directory.Exists(full)
+                ? full
+                : throw new DirectoryNotFoundException($"Replay:DataDirectory '{full}' does not exist.");
+        }
+
+        foreach (var start in new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() })
+        {
+            for (var dir = new DirectoryInfo(start); dir is not null; dir = dir.Parent)
+            {
+                var candidate = Path.Combine(dir.FullName, "data", "raw");
+                if (Directory.Exists(candidate) && Directory.Exists(Path.Combine(dir.FullName, "ml")))
+                    return candidate;
+            }
+        }
+
+        throw new DirectoryNotFoundException(
+            "C-MAPSS data not found. Put test_FD003.txt and RUL_FD003.txt in data/raw/ (see README.md), or set Replay:DataDirectory.");
+    }
+}

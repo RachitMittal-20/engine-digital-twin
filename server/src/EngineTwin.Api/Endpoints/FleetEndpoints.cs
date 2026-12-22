@@ -1,0 +1,101 @@
+using EngineTwin.Api.Config;
+using EngineTwin.Api.Inference;
+using EngineTwin.Api.Replay;
+using EngineTwin.Core.Fleet;
+using EngineTwin.Core.Health;
+using EngineTwin.Core.Maintenance;
+using EngineTwin.Core.Models;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Extensions.Options;
+
+namespace EngineTwin.Api.Endpoints;
+
+/// <summary>
+/// The REST surface under /api (minimal API, one group). It only reads <see cref="FleetState"/> and the latency
+/// tracker, apart from POST /api/replay/speed, which changes the <see cref="ReplayClock"/>. Mapped in Program.cs.
+/// Payload shapes are in Replay/Dtos.cs; why the snapshot is small and history is separate: ADR-0018.
+/// </summary>
+public static class FleetEndpoints
+{
+    /// <summary>Registers the endpoints. The route group carries the "Fleet" tag shown in Swagger UI.</summary>
+    public static IEndpointRouteBuilder MapFleetApi(this IEndpointRouteBuilder app)
+    {
+        var api = app.MapGroup("/api").WithTags("Fleet");
+
+        // GET /api/fleet: the same message the hub pushes each tick, with the live clock values.
+        api.MapGet("/fleet", Results<Ok<FleetSnapshotDto>, ProblemHttpResult> (FleetState state, ReplayClock clock) =>
+                state.Snapshot is { } s
+                    ? TypedResults.Ok(s with { Speed = clock.Speed, TickIntervalMs = Math.Round(clock.Interval.TotalMilliseconds, 1) })
+                    : NotReady())
+            .WithName("GetFleet")
+            .WithSummary("Latest fleet snapshot: one entry per engine, current state only.");
+
+        // GET /api/engines/{id}: the full detail of one engine (component sensors, active anomalies, its schedule line).
+        api.MapGet("/engines/{id:int}", Results<Ok<EngineDetailDto>, NotFound<string>> (int id, FleetState state, ComponentMap map) =>
+                state.Engine(id) is { } e
+                    ? TypedResults.Ok(FleetMapper.ToDetail(e, state.Recommendation(id), map.Disclaimer))
+                    : TypedResults.NotFound($"engine {id} not found"))
+            .WithName("GetEngine")
+            .WithSummary("One engine in full, including per-sensor drift. Component health is indicative (ADR-0011).");
+
+        // GET /api/engines/{id}/history?sensors=s2,s3&last=100: columnar history for charts (up to the last 200 cycles).
+        api.MapGet("/engines/{id:int}/history", Results<Ok<EngineHistoryDto>, NotFound<string>, BadRequest<string>> (
+                int id, string? sensors, int? last, FleetState state) =>
+            {
+                if (!FleetMapper.TryParseSensors(sensors, out var parsed, out var error))
+                    return TypedResults.BadRequest(error!);
+                if (last is < 0)
+                    return TypedResults.BadRequest("last must be >= 0");
+                if (!state.TryGetHistory(id, last, out var lifecycle, out var points))
+                    return TypedResults.NotFound($"engine {id} not found");
+                return TypedResults.Ok(FleetMapper.ToHistory(id, lifecycle, points, parsed));
+            })
+            .WithName("GetEngineHistory")
+            .WithSummary("Recent cycles of one engine: RUL, true RUL, health and the requested sensors (s1..s21).");
+
+        // GET /api/maintenance: the ranked service schedule of the engines that are running.
+        api.MapGet("/maintenance", Results<Ok<MaintenanceDto>, ProblemHttpResult> (FleetState state, MaintenancePlanner planner) =>
+                state.Latest is { } t
+                    ? TypedResults.Ok(new MaintenanceDto(
+                        t.Tick, t.Time, planner.Options.SafetyMarginCycles, planner.Options.CyclesPerDay,
+                        t.Plan.Select(FleetMapper.ToDto).ToArray()))
+                    : NotReady())
+            .WithName("GetMaintenance")
+            .WithSummary("Ranked maintenance schedule (priority first). Serviced engines are not listed.");
+
+        // GET /api/model: the model card: file contract, metrics.json as written by training, live inference latency.
+        api.MapGet("/model", (FeatureSpec spec, MetricsDocument metrics, LatencyTracker latency, HealthScorer scorer,
+                MaintenancePlanner planner, IOptions<FleetOptions> fleet) =>
+            {
+                var l = latency.Snapshot();
+                return TypedResults.Ok(new ModelDto(
+                    new ModelInfoDto(spec.Model.File, spec.Model.Type, spec.FeatureCount, spec.Window, spec.RulCap, spec.Model.InputName, spec.Model.OutputName),
+                    metrics.Content,
+                    new InferenceDto(
+                        l.WindowSize, l.Samples, l.TotalCalls, Round(l.P50Ms), Round(l.P95Ms), Round(l.LastMs), Round(l.MaxMs),
+                        fleet.Value.FleetSize,
+                        "Stopwatch around one batched PredictBatch call per tick: tensor packing plus InferenceSession.Run, features excluded"),
+                    new HealthInfoDto(scorer.Options.HealthyMin, scorer.Options.WatchMin, planner.Options.SafetyMarginCycles, planner.Options.CyclesPerDay)));
+            })
+            .WithName("GetModel")
+            .WithSummary("Model contract, training metrics (metrics.json) and live inference latency p50/p95.");
+
+        // POST /api/replay/speed {"speed": 2}: changes how fast ticks fire; takes effect from the next tick.
+        api.MapPost("/replay/speed", Results<Ok<SpeedDto>, BadRequest<string>> (SpeedRequest body, ReplayClock clock) =>
+            {
+                if (!clock.TrySetSpeed(body.Speed))
+                    return TypedResults.BadRequest($"speed must be between {ReplayOptions.MinSpeed} and {ReplayOptions.MaxSpeed}");
+                return TypedResults.Ok(new SpeedDto(clock.Speed, Math.Round(clock.Interval.TotalMilliseconds, 1), ReplayOptions.MinSpeed, ReplayOptions.MaxSpeed));
+            })
+            .WithName("SetReplaySpeed")
+            .WithSummary("Set the replay speed multiplier (each tick still advances one cycle).");
+
+        return app;
+    }
+
+    // 503: only possible if the endpoint is hit before FleetReplayService.StartAsync finished.
+    private static ProblemHttpResult NotReady() =>
+        TypedResults.Problem("The replay has not published its first state yet.", statusCode: StatusCodes.Status503ServiceUnavailable);
+
+    private static double? Round(double? ms) => ms is { } v ? Math.Round(v, 3) : null;
+}

@@ -12,6 +12,9 @@
   <ItemGroup>
     <!-- Runs rul_model.onnx (ADR-0008). Ships native runtimes for win-x64, linux-x64 and osx-arm64. -->
     <PackageReference Include="Microsoft.ML.OnnxRuntime" />
+    <!-- OpenAPI document (built in to ASP.NET Core) plus the Swagger UI page that reads it, Development only (ADR-0020). -->
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
   </ItemGroup>
 
   <ItemGroup>
@@ -21,6 +24,9 @@
     <None Include="$(MlArtifactsDir)rul_model.onnx" Link="artifacts\rul_model.onnx"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(MlArtifactsDir)feature_spec.json" Link="artifacts\feature_spec.json"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Training metrics, served untouched by GET /api/model (step 4). Config/MetricsLoader.cs reads it. -->
+    <None Include="$(MlArtifactsDir)metrics.json" Link="artifacts\metrics.json"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 

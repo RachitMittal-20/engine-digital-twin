@@ -3,10 +3,15 @@
   <ItemGroup>
     <!-- ONNX Runtime 1.32.0: the same version ml/export_parity.py used to write the expected predictions (ADR-0008). -->
     <PackageVersion Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
+    <!-- API surface (step 4, ADR-0020): the built-in OpenAPI generator for net10.0 and the Swagger UI page that renders it. -->
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+    <PackageVersion Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.3.1" />
     <!-- Test stack (EngineTwin.Tests only). xUnit v3 runs on Microsoft.Testing.Platform, which the .NET 10
          `dotnet test` uses because global.json sets "test.runner"; no VSTest packages are needed. -->
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <!-- In-memory test host for the /health endpoint test. The 10.0.x line matches net10.0. -->
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
+    <!-- SignalR test client for the integration test that receives snapshots from /hubs/fleet (step 4). -->
+    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.16" />
   </ItemGroup>
 </Project>
