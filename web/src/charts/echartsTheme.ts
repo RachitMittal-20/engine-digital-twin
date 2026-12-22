@@ -25,7 +25,11 @@ function numberToken(name: `--${string}`, fallback: number): number {
 }
 
 export interface LineSeriesStyleOptions {
-  /** Paint the gradient area under the line (default true). Turn off when several lines overlap. */
+  /**
+   * Paint the gradient area under the line (default true). Turn it off when several lines share a chart (the top-3
+   * RUL chart): each area's gradient spans its own series, so lines that start at different x leave hard-edged bands
+   * that read as data (step 7 review).
+   */
   area?: boolean
 }
 
@@ -59,6 +63,23 @@ export function lineSeriesStyle(color: string, { area = true }: LineSeriesStyleO
         },
       },
     }),
+  }
+}
+
+/**
+ * The look of one band of a stacked area (the Overview's status mix, step 7): a flat fill in the band's colour at 55%,
+ * no gradient (a gradient on stacked bands would read as a change in value), and a 2px line in the chart surface colour
+ * on top of each band, which draws the surface gap between bands (dataviz: separate touching fills with a gap, not a
+ * border). Spread into a series with `stack` set.
+ */
+export function stackedAreaStyle(color: string): Record<string, unknown> {
+  const surface = cssVar('--bg-2', '#191723')
+  return {
+    showSymbol: false,
+    lineStyle: { width: 2, color: surface },
+    itemStyle: { color },
+    areaStyle: { color: withAlpha(color, 0.55), opacity: 1 },
+    emphasis: { focus: 'series' },
   }
 }
 

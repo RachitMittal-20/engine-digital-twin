@@ -1,5 +1,5 @@
 /*
- * Design tokens: the ONE file that holds every colour, radius, blur, shadow, font and motion value of the UI.
+ * Design tokens: the ONE file that holds every colour, radius, shadow, font and motion value of the UI.
  * Documented in docs/design-system.md (keep both in step). Tailwind reads them through the @theme block in
  * index.css; ECharts reads them through src/charts/echartsTheme.ts; src/lib/tokens.test.ts checks text contrast.
  *
@@ -13,7 +13,7 @@
 
   /* ---- Surfaces --------------------------------------------------------------------------------------------- */
   --bg-0: #0c0916;                              /* page: near-black with a violet cast */
-  --bg-1: #120e20;                              /* sidebar rail, opaque fallback for glass */
+  --bg-1: #120e20;                              /* sidebar rail */
   --bg-2: #191723;                              /* chart plot surface as composited (validator surface) */
 
   /* Ambient glows painted on the page behind everything (`page-glow` in index.css, used by AppShell).
@@ -22,7 +22,8 @@
   --glow-teal: rgb(46 196 214 / 0.4);           /* top-right */
   --glow-magenta: rgb(222 76 180 / 0.4);        /* bottom */
 
-  /* Glass cards (`glass` utility, GlassCard). Paint order, bottom to top: scrim, tints, white fill, edge light. */
+  /* Glass cards (`glass` utility, GlassCard). Paint order, bottom to top: scrim, tints, white fill, edge light.
+     No backdrop blur (ADR-0033): the scrim alone dims the glows, and the contrast test composites exactly that. */
   --glass-scrim: rgb(12 9 22 / 0.7);               /* --bg-0 at 70%: dims the glow behind a card to 30% */
   --glass-tint-violet: rgb(157 124 255 / 0.06);    /* faint violet from the top-left corner */
   --glass-tint-teal: rgb(60 200 216 / 0.03);       /* fainter teal towards the bottom-right corner */
@@ -34,7 +35,6 @@
   --glass-edge-top: rgb(255 255 255 / 0.24);       /* the light gradient border at the top edge ... */
   --glass-edge-mid: rgb(255 255 255 / 0.06);       /* ... fading by mid-height into the plain border */
   --glass-highlight: rgb(255 255 255 / 0.08);      /* 1px inner top light (inset shadow) */
-  --glass-blur: 20px;
   --glass-shadow: 0 24px 48px -24px rgb(0 0 0 / 0.6);
 
   /* ---- Text (AA checked) ---------------------------------------------------------------------------------- */
@@ -60,6 +60,15 @@
   --chart-axis: rgb(255 255 255 / 0.16);
   --chart-area-top: 0.35;     /* area fill alpha at the line, fading to 0 at the baseline (echartsTheme.ts) */
   --chart-line-glow: 12;      /* px of shadowBlur on a line, in the series colour (echartsTheme.ts) */
+
+  /* Heat-map ramp (HeatGrid, ADR-0031): ONE hue, --series-1 mixed into --bg-2 in OKLab at 8 / 26 / 46 / 70 / 100%.
+     Sequential, so lightness rises step by step (OKLCH L 0.25, 0.33, 0.43, 0.54, 0.68); brighter = more degraded.
+     Cell labels: --ink-1 on steps 0-3 (14.7, 11.2, 7.8, 4.9:1), --ink-on-accent on step 4 (6.3:1); tokens.test.ts. */
+  --heat-0: #221e32;    /* health 90 to 100 */
+  --heat-1: #372f55;    /* health 70 to 90  */
+  --heat-2: #514380;    /* health 40 to 70  */
+  --heat-3: #725cb6;    /* health 20 to 40  */
+  --heat-4: #9d7cff;    /* health below 20  */
 
   /* ---- Status: state only, always shown with an icon and a word (StatusPill). Never a chart series. ----- */
   --status-healthy: #3fd49a;

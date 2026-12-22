@@ -1,9 +1,8 @@
 // The one ECharts wrapper (ADR-0025). Registers only the chart types and components we use (modular import keeps the
-// bundle small), applies the token theme, turns animation off under prefers-reduced-motion, and renders an optional
-// data table behind a "Show data" toggle so no number lives only in the canvas. Used by chart cards (step 7+) and /styleguide.
-import { useReducedMotion } from 'framer-motion'
+// bundle small), applies the token theme, keeps ECharts' own animation off, and renders an optional data table behind
+// a "Show data" toggle so no number lives only in the canvas. Used by chart cards (step 7+) and /styleguide.
 import { BarChart, LineChart } from 'echarts/charts'
-import { AriaComponent, GridComponent, MarkLineComponent, TooltipComponent } from 'echarts/components'
+import { AriaComponent, GridComponent, LegendComponent, MarkLineComponent, TooltipComponent } from 'echarts/components'
 import * as echarts from 'echarts/core'
 import type { EChartsCoreOption } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -12,7 +11,8 @@ import { useId, useMemo } from 'react'
 import { cn } from '../lib/cn'
 import { THEME_NAME, buildTheme } from './echartsTheme'
 
-echarts.use([LineChart, BarChart, GridComponent, TooltipComponent, MarkLineComponent, AriaComponent, CanvasRenderer])
+// Legend: added in step 7 for the Overview's multi-series chart (two or more series always get a legend, design-system.md).
+echarts.use([LineChart, BarChart, GridComponent, TooltipComponent, LegendComponent, MarkLineComponent, AriaComponent, CanvasRenderer])
 
 let themeRegistered = false
 // Lazily, at first render: by then styles/index.css is applied and the CSS variables can be read.
@@ -41,14 +41,14 @@ export interface EChartProps {
 
 export function EChart({ option, height = 240, description, table, className }: EChartProps) {
   ensureTheme()
-  const reduced = useReducedMotion() ?? false
   const tableId = useId()
 
-  // Animation follows the user's motion setting; aria gives the canvas an accessible description.
-  const merged = useMemo<EChartsCoreOption>(
-    () => ({ animation: !reduced, animationDuration: 300, aria: { enabled: true, label: { description } }, ...option }),
-    [option, reduced, description],
-  )
+  // Animation is OFF for every chart, not only under reduced motion. Every chart here redraws on each tick with
+  // notMerge (so a series that leaves the top three is removed, not left behind), and ECharts treats a not-merged
+  // option as a first render: its draw-in animation replayed on every tick, so at 20x lines and the dashed service
+  // line never finished drawing (step 7 review). A live chart that simply shows the latest data also follows design
+  // principle 5: motion answers the user, not the clock. aria gives the canvas an accessible description.
+  const merged = useMemo<EChartsCoreOption>(() => ({ animation: false, aria: { enabled: true, label: { description } }, ...option }), [option, description])
 
   return (
     <div className={cn('flex flex-col gap-2', className)}>

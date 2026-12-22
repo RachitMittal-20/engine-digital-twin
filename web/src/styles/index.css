@@ -31,6 +31,11 @@
   --color-series-2: var(--series-2);
   --color-series-3: var(--series-3);
   --color-series-4: var(--series-4);
+  --color-heat-0: var(--heat-0);
+  --color-heat-1: var(--heat-1);
+  --color-heat-2: var(--heat-2);
+  --color-heat-3: var(--heat-3);
+  --color-heat-4: var(--heat-4);
   --color-healthy: var(--status-healthy);
   --color-healthy-ink: var(--status-healthy-ink);
   --color-watch: var(--status-watch);
@@ -104,14 +109,16 @@
 /*
  * The glass surface of GlassCard, the TopBar controls and glass buttons. Layers, bottom to top (the same order
  * src/lib/tokens.test.ts composites when it checks text contrast):
- *   background-color  --glass-scrim: dims whatever glow is behind the card (opaque --bg-1 where blur is unsupported)
+ *   background-color  --glass-scrim: dims whatever glow is behind the card to 30%
  *   2nd image         the faint violet -> teal tint, corner to corner, for depth
  *   1st image         the white fill, brighter at the top
  *   ::before          the 1px light edge: a gradient border, brightest along the top, fading out by mid-height
+ * No backdrop-filter (ADR-0033): behind the glass there are only the smooth page glows, which the scrim already dims,
+ * so a blur changed the picture by about 1 level in 255 on average but cost most of the frame budget on live pages.
  */
 @utility glass {
   position: relative;
-  background-color: var(--bg-1);
+  background-color: var(--glass-scrim);
   background-image:
     linear-gradient(180deg, var(--glass-fill-top), var(--glass-fill-bottom)),
     linear-gradient(135deg, var(--glass-tint-violet), transparent 55%, var(--glass-tint-teal));
@@ -136,11 +143,6 @@
       linear-gradient(#000 0 0) content-box exclude,
       linear-gradient(#000 0 0);
     pointer-events: none;
-  }
-
-  @supports (backdrop-filter: blur(1px)) {
-    background-color: var(--glass-scrim);
-    backdrop-filter: blur(var(--glass-blur)) saturate(140%);
   }
 }
 

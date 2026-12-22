@@ -1,7 +1,9 @@
 // Buttons and button-styled links. Three variants: primary (violet fill, the one main action on a screen),
-// glass (secondary, e.g. the TopBar's export), ghost (quiet, inside cards). Pass `href` to get an <a>.
+// glass (secondary, e.g. the TopBar's export), ghost (quiet, inside cards). Pass `href` to get an <a> (downloads,
+// other origins), or `to` to get a router <Link> (pages inside the app, no reload; step 7 card actions).
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
+import { Link } from 'react-router'
 import { cn } from '../lib/cn'
 
 type Variant = 'primary' | 'glass' | 'ghost'
@@ -26,10 +28,11 @@ interface CommonProps {
   children: ReactNode
 }
 
-type ButtonProps = CommonProps & ButtonHTMLAttributes<HTMLButtonElement> & { href?: undefined }
-type LinkProps = CommonProps & AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; disabled?: boolean }
+type ButtonProps = CommonProps & ButtonHTMLAttributes<HTMLButtonElement> & { href?: undefined; to?: undefined }
+type LinkProps = CommonProps & AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; disabled?: boolean; to?: undefined }
+type RouteProps = CommonProps & { to: string; href?: undefined; className?: string; title?: string }
 
-export function Button(props: ButtonProps | LinkProps) {
+export function Button(props: ButtonProps | LinkProps | RouteProps) {
   const { variant = 'glass', size = 'md', icon: Icon, children, className, ...rest } = props
   const classes = cn(
     'inline-flex items-center justify-center whitespace-nowrap rounded-control transition-colors duration-(--motion-fast)',
@@ -45,6 +48,14 @@ export function Button(props: ButtonProps | LinkProps) {
     </>
   )
 
+  if (rest.to !== undefined) {
+    const route = rest as RouteProps
+    return (
+      <Link to={route.to} title={route.title} className={classes}>
+        {content}
+      </Link>
+    )
+  }
   if (rest.href !== undefined) {
     const { disabled, ...anchor } = rest as LinkProps
     // A disabled link keeps its place but cannot be followed or focused.

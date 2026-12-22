@@ -1,7 +1,8 @@
 // Routes of the single-page app. AppShell frames every page; sections not built yet use PlaceholderPage with the
-// sentence of what they will hold (step 7 builds Overview and Fleet, later steps the rest). /styleguide is step 6's page,
-// loaded on demand (route `lazy`) so its chart code is not in the first download of the dashboard.
-import { Activity, Boxes, FileText, LayoutDashboard, Settings, Wrench } from 'lucide-react'
+// sentence of what they will hold. Overview and Fleet (step 7) and /styleguide (step 6) load on demand (route `lazy`), so
+// ECharts and the page code are not in the shell's first download. /engines/:id is a placeholder until step 8, so the
+// Overview table rows and Fleet cards already have somewhere to go.
+import { Activity, FileText, Settings, Wrench } from 'lucide-react'
 import { createBrowserRouter } from 'react-router'
 import { AppShell } from './components/AppShell'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -16,13 +17,24 @@ export const router = createBrowserRouter([
     children: [
       {
         index: true,
-        element: (
-          <PlaceholderPage title="Overview" icon={LayoutDashboard} coming="Fleet KPIs, the health trend, availability and the engines that need attention first." />
-        ),
+        lazy: async () => {
+          const { OverviewPage } = await import('./pages/OverviewPage')
+          return { Component: OverviewPage }
+        },
       },
       {
         path: 'fleet',
-        element: <PlaceholderPage title="Fleet" icon={Boxes} coming="Every engine with its health, predicted remaining life and status, sortable and filterable." />,
+        lazy: async () => {
+          const { FleetPage } = await import('./pages/FleetPage')
+          return { Component: FleetPage }
+        },
+      },
+      {
+        path: 'engines/:id',
+        lazy: async () => {
+          const { EnginePlaceholderPage } = await import('./pages/EnginePlaceholderPage')
+          return { Component: EnginePlaceholderPage }
+        },
       },
       {
         path: 'twin',

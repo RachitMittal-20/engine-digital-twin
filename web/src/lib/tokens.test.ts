@@ -71,6 +71,23 @@ describe('text tokens meet WCAG AA (4.5:1)', () => {
     for (const glow of GLOWS) expect(contrast(ink, underGlow(glow)), `${name} under ${glow}`).toBeGreaterThanOrEqual(4.5)
   })
 
+  it('heat-map cell labels on every step of the ramp (HeatGrid, ADR-0031)', () => {
+    // Cells are opaque fills, so the label is checked against the step itself: light ink on 0-3, dark ink on 4.
+    const light = hex(token('--ink-1'))
+    const dark = hex(token('--ink-on-accent'))
+    for (const step of ['--heat-0', '--heat-1', '--heat-2', '--heat-3']) {
+      expect(contrast(light, hex(token(step))), `--ink-1 on ${step}`).toBeGreaterThanOrEqual(4.5)
+    }
+    expect(contrast(dark, hex(token('--heat-4'))), '--ink-on-accent on --heat-4').toBeGreaterThanOrEqual(4.5)
+    // Step 0 (healthy cells) uses the quieter --ink-2, so the healthy majority recedes.
+    expect(contrast(hex(token('--ink-2')), hex(token('--heat-0'))), '--ink-2 on --heat-0').toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('heat-map ramp gets lighter at every step (sequential, one hue)', () => {
+    const steps = ['--heat-0', '--heat-1', '--heat-2', '--heat-3', '--heat-4'].map((name) => luminance(hex(token(name))))
+    for (let i = 1; i < steps.length; i++) expect(steps[i]!).toBeGreaterThan(steps[i - 1]!)
+  })
+
   it('dark text on the solid violet and status fills (buttons, badges)', () => {
     const dark = hex(token('--ink-on-accent'))
     for (const fill of ['--accent-violet', '--status-watch', '--status-critical', '--status-healthy']) {

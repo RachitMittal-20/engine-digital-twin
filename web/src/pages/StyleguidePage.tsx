@@ -1,5 +1,6 @@
 // /styleguide: every design-system component on one page, so the look can be judged in one place (step 6 item 5).
-// Sections: tokens, KPI cards, status and deltas, gauges, chart, controls, empty and loading states, and a "Live data"
+// Sections: tokens (with the step 7 heat ramp), KPI cards, status and deltas, gauges, chart, controls, the step 7 dashboard
+// parts (styleguide/DashboardParts.tsx), empty and loading states, and a "Live data"
 // panel that exercises the real data layer (hub store + REST helpers). Everything outside "Live data" is SAMPLE data
 // from sampleData.ts and is labelled as such on the page.
 import type { EChartsCoreOption } from 'echarts/core'
@@ -26,6 +27,7 @@ import { formatAgo, formatCycles, formatMs, formatNumber } from '../lib/format'
 import { useFleetStore } from '../state/fleetStore'
 import { usePageHeader, type TimeRange } from '../state/uiStore'
 import { SAMPLE_CONNECTIONS, SAMPLE_KPIS, SAMPLE_TREND } from './sampleData'
+import { DashboardParts } from './styleguide/DashboardParts'
 
 // ---- Page-local helpers ------------------------------------------------------------------------------------------
 
@@ -128,6 +130,18 @@ export function StyleguidePage() {
             </div>
           </GlassCard>
         </div>
+
+        {/* Heat ramp (step 7, ADR-0031): one hue, --series-1 mixed into --bg-2, for the component health map. */}
+        <GlassCard>
+          <SectionHeader title="Heat ramp" description="Sequential, one hue: brighter means more degraded. Cells always carry their value as text." />
+          <div className="mt-4 grid gap-3 sm:grid-cols-5">
+            <Swatch token="--heat-0" note="90 and up" />
+            <Swatch token="--heat-1" note="70 to 90" />
+            <Swatch token="--heat-2" note="40 to 70" />
+            <Swatch token="--heat-3" note="20 to 40" />
+            <Swatch token="--heat-4" note="Below 20" />
+          </div>
+        </GlassCard>
 
         <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
           <GlassCard>
@@ -282,6 +296,11 @@ export function StyleguidePage() {
             }
           />
         </GlassCard>
+      </Section>
+
+      {/* ---- Step 7 dashboard parts (styleguide/DashboardParts.tsx) ---- */}
+      <Section id="sg-dashboard" title="Dashboard parts" description="Components the Overview and Fleet pages are built from. Sample values.">
+        <DashboardParts />
       </Section>
 
       {/* ---- Empty and loading ---- */}
@@ -497,8 +516,10 @@ function LiveDataSection() {
                 <dd className="num text-ink-1">
                   {formatMs(model.inference.p50Ms)} / {formatMs(model.inference.p95Ms)}
                 </dd>
-                <dt className="text-ink-3">Calls measured</dt>
-                <dd className="num text-ink-1">{formatNumber(model.inference.totalCalls)}</dd>
+                <dt className="text-ink-3">Calls / predictions</dt>
+                <dd className="num text-ink-1">
+                  {formatNumber(model.inference.totalCalls)} / {formatNumber(model.inference.totalPredictions ?? null)}
+                </dd>
                 <dt className="text-ink-3">History, engine {history?.id ?? firstId}</dt>
                 <dd className="num text-ink-1">
                   {history ? `cycle ${history.cycles[0]} to ${history.cycles.at(-1)} (${formatCycles(history.cycles.length)})` : 'loading'}

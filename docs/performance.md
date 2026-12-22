@@ -202,3 +202,64 @@ Measured from `npx vite build` in `web/` (Vite 8.4.5, Rolldown) on macOS arm64, 
 | `/styleguide` chunk, loaded on demand (ECharts core with line, bar, grid, tooltip, mark line, aria and the canvas renderer, plus the page) | 587.73 kB | 198.46 kB |
 | CSS (Tailwind output and tokens) | 35.71 kB | 7.55 kB |
 | Fonts, Latin subset: Plex Sans variable / Plex Mono 400 / Plex Mono 500 | 45.7 / 14.6 / 14.9 kB (woff2) | n/a |
+
+## Web bundle (step 7, 2026-12-23)
+
+Measured from `npx vite build` in `web/` (Vite 8.4.5, Rolldown) on macOS arm64, Node 24.14.0, after the step 7 pages and the review fixes. Sizes as printed by the build; gzip is Vite's own estimate. One build. Rolldown names a shared chunk after one of its modules, so the names below are descriptions, not file names.
+
+| What | Size | gzip |
+|---|---|---|
+| App shell chunk (React, React Router, framer-motion, SignalR client, Zustand, icons, shell components) | 552.16 kB | 175.71 kB |
+| Shared chart chunk, loaded with the first page that needs it (ECharts core with line, bar, grid, tooltip, legend, mark line, aria and the canvas renderer, plus shared dashboard components; file `DataTable-*.js`) | 586.54 kB | 198.36 kB |
+| Shared small components (status pill, health ring, the fleet metrics and others; file `StatusPill-*.js`) | 31.97 kB | 11.72 kB |
+| Overview page chunk | 16.22 kB | 5.84 kB |
+| Fleet page chunk | 5.93 kB | 2.43 kB |
+| `/styleguide` page chunk | 23.96 kB | 7.94 kB |
+| CSS (Tailwind output and tokens) | 41.54 kB | 8.44 kB |
+
+The chart chunk is under ADR-0025's 300 kB gzip revisit line.
+
+## Frame rate of the live pages (step 7, 2026-12-23)
+
+Measured with a throwaway script (not kept in the repo) that drives headless Chromium through playwright-core 1.63.0 with default launch flags, which means software compositing. Setup:
+- Viewport 1440 × 1000.
+- Production build served by `vite preview`, talking to the API (`dotnet run -c Release`, Development) on the same Mac with an Apple M1 (macOS arm64).
+- Each page loads, waits 5 s, then counts `requestAnimationFrame` callbacks for 10 s. Long tasks come from a `PerformanceObserver`.
+- Replay speed set with `POST /api/replay/speed`. At 1x a tick is 750 ms, at 20x it is 37.5 ms.
+- "Blur off" injects `backdrop-filter: none` into the page.
+
+**One machine, one run per row, headless only.** A real GPU-composited browser was not measured: an attempt with GPU flags capped every page at about 30 fps, including the idle /settings page, so it was discarded. Load average is given because other apps were running and it moved the numbers a lot.
+
+Glass blur, same session, load average 4.8 to 5.3:
+
+| Build and mode, 1x | Overview | Fleet | Idle /settings |
+|---|---|---|---|
+| Blur on (as built in step 6) | 7.3 fps | 5.8 fps (1 long task) | 58.3 fps |
+| Blur off (style injected) | 60.0 fps | 60.1 fps | 60.1 fps |
+
+First build without the blur (ADR-0033: no blur on glass, count-up frames written to the DOM), load average 3.0 at the start and 10.6 at the end:
+
+| Speed | Overview | Fleet |
+|---|---|---|
+| 1x | 60.0 fps, p95 frame 16.8 ms, 0 long tasks | 60.0 fps, p95 frame 16.8 ms, 0 long tasks |
+| 20x | 59.5 fps, p95 frame 16.8 ms, 0 long tasks | 47.1 fps, p95 frame 33.5 ms, 0 long tasks |
+
+Shipped build, after the review fixes: ECharts animation off for every chart (it replayed on each tick), the plan fetched once per tick, and a line-only top-3 chart. Load average 2.5 at the start and 4.8 at the end:
+
+| Speed | Overview | Fleet |
+|---|---|---|
+| 1x | 60.1 fps, p95 frame 16.8 ms, 0 long tasks | 60.1 fps, p95 frame 16.8 ms, 0 long tasks |
+| 20x | 60.1 fps, p95 frame 16.7 ms, 0 long tasks | 59.8 fps, p95 frame 16.7 ms, 0 long tasks |
+
+The change from 47 to 60 fps on Fleet at 20x between the two builds was not split between the fixes; the chart animation (which restarted every 37.5 ms) is the likely main part, but that was not measured on its own.
+
+What changed visually when the blur went: two screenshots of the same frozen page were compared (reduced motion, network cut so no tick arrives between them).
+
+| Page | Mean difference per channel (0 to 255) | Pixels more than 4 levels apart | Largest difference |
+|---|---|---|---|
+| Overview | 1.40 | 1.85% | 26 |
+| Fleet | 1.61 | 1.96% | 163 (one small spot; the pages look the same side by side) |
+
+Earlier runs, kept for the record but not comparable with the tables above:
+- A first blur-on run, load not recorded: Overview 29.9 and Fleet 28.1 fps at 1x, 17.5 and 13.3 fps at 20x. The dev server gave similar numbers.
+- The count-up change was measured at 20x with the blur off, under load averages of about 10 to 28: Overview 43.8 and Fleet 26.9 fps before, 37.0 and 30.2 after. At that load the effect cannot be separated from noise. ADR-0033 keeps the change because it removes work by construction.

@@ -72,13 +72,21 @@ public static class FleetEndpoints
                     new ModelInfoDto(spec.Model.File, spec.Model.Type, spec.FeatureCount, spec.Window, spec.RulCap, spec.Model.InputName, spec.Model.OutputName),
                     metrics.Content,
                     new InferenceDto(
-                        l.WindowSize, l.Samples, l.TotalCalls, Round(l.P50Ms), Round(l.P95Ms), Round(l.LastMs), Round(l.MaxMs),
+                        l.WindowSize, l.Samples, l.TotalCalls, l.TotalPredictions, Round(l.P50Ms), Round(l.P95Ms), Round(l.LastMs), Round(l.MaxMs),
                         fleet.Value.FleetSize,
                         "Stopwatch around one batched PredictBatch call per tick: tensor packing plus InferenceSession.Run, features excluded"),
                     new HealthInfoDto(scorer.Options.HealthyMin, scorer.Options.WatchMin, planner.Options.SafetyMarginCycles, planner.Options.CyclesPerDay)));
             })
             .WithName("GetModel")
             .WithSummary("Model contract, training metrics (metrics.json) and live inference latency p50/p95.");
+
+        // GET /api/components: names, labels and roles of the seven parts, straight from components.json (ADR-0015).
+        // Read once by the dashboard (step 7) to label parts and to tell root-cause candidates from derived parts.
+        api.MapGet("/components", (ComponentMap map) => TypedResults.Ok(new ComponentsDto(
+                map.Disclaimer,
+                map.Components.Select(c => new ComponentInfoDto(c.Id.ToString(), c.Name, c.Label, c.Role.ToString())).ToArray())))
+            .WithName("GetComponents")
+            .WithSummary("The seven components with display names and roles (RootCauseCandidate or Derived). Indicative (ADR-0011).");
 
         // POST /api/replay/speed {"speed": 2}: changes how fast ticks fire; takes effect from the next tick.
         api.MapPost("/replay/speed", Results<Ok<SpeedDto>, BadRequest<string>> (SpeedRequest body, ReplayClock clock) =>

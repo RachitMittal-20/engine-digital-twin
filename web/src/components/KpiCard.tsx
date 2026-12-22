@@ -1,6 +1,8 @@
 // One headline figure: icon tile + label, delta pill, the number (mono, tabular), a caption and a sparkline.
-// The Overview's four KPIs (step 7) are KpiCards; sample data on /styleguide. Value arrives pre-formatted (lib/format.ts).
+// The Overview's four KPIs (step 7) are KpiCards; sample data on /styleguide. Value arrives formatted (lib/format.ts), as a
+// string or as an AnimatedNumber that counts to each new value (ADR-0032).
 import type { LucideIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { cn } from '../lib/cn'
 import { DeltaPill, type DeltaPillProps } from './DeltaPill'
 import { GlassCard } from './GlassCard'
@@ -9,9 +11,9 @@ import { Sparkline } from './Sparkline'
 export interface KpiCardProps {
   icon: LucideIcon
   label: string
-  /** The figure, already formatted ("72.4"). */
-  value: string
-  /** Small unit after the figure ("cycles", "/ 100"). */
+  /** The figure, already formatted ("72.4"), or an <AnimatedNumber>. */
+  value: ReactNode
+  /** Small unit after the figure ("cycles", "/ 100", "Watch + Critical"). */
   unit?: string
   /** Delta vs a named reference; omit to hide the pill. */
   delta?: Omit<DeltaPillProps, 'className'>
@@ -45,14 +47,18 @@ export function KpiCard({ icon: Icon, label, value, unit, delta, caption, trend,
         {delta && <DeltaPill {...delta} className="shrink-0" />}
       </div>
 
-      {/* Figure and sparkline share a row; the figure never wraps, the sparkline shrinks first. */}
-      <div className="flex items-end justify-between gap-3">
-        <p className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap">
+      {/* Figure and sparkline share a row, and cannot overlap at any width: the figure and its unit never shrink below
+          their own width (shrink-0), and the sparkline lives in the space that is left (flex-1, min-w-0). It scales
+          down with its aspect ratio kept (max-w-full, h-auto) and disappears entirely before it would touch the text. */}
+      <div className="flex items-end gap-3">
+        <p className="flex shrink-0 items-baseline gap-1.5 whitespace-nowrap">
           <span className="num text-figure font-medium text-ink-1">{value}</span>
           {unit && <span className="text-label text-ink-3">{unit}</span>}
         </p>
         {trend && trend.length > 1 && (
-          <Sparkline values={trend} color={tone} domain={trendDomain} width={88} height={32} className="min-w-0 shrink" />
+          <div className="flex min-w-0 flex-1 justify-end">
+            <Sparkline values={trend} color={tone} domain={trendDomain} width={88} height={32} className="h-auto max-w-full" />
+          </div>
         )}
       </div>
       {caption && <p className="text-caption text-ink-3">{caption}</p>}

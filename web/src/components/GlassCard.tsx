@@ -1,6 +1,7 @@
-// The base surface of the dashboard: dark scrim, faint tint, translucent fill, gradient light edge, backdrop blur,
-// 20px radius (the `glass` utility in styles/index.css, tokens in tokens.css). Every card-like block (KpiCard,
-// chart cards, tables) sits in one.
+// The base surface of the dashboard: dark scrim, faint tint, translucent fill, gradient light edge, 20px radius (the
+// `glass` utility in styles/index.css, tokens in tokens.css). No backdrop blur since ADR-0033: it was invisible over
+// the smooth glows and cost most of the frame budget on live pages. Every card-like block (KpiCard, chart cards,
+// tables) sits in one.
 import type { ElementType, HTMLAttributes, ReactNode } from 'react'
 import { cn } from '../lib/cn'
 

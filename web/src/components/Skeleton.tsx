@@ -52,3 +52,55 @@ export function ChartCardSkeleton({ height = 240, className }: { height?: number
     </GlassCard>
   )
 }
+
+/** The shape of a table card: a header and `rows` rows of cells (Overview priority engines). */
+export function TableSkeleton({ rows = 6, className }: { rows?: number; className?: string }) {
+  return (
+    <GlassCard as="div" aria-busy="true" aria-label="Loading" className={cn('flex flex-col gap-4', className)}>
+      <span className="flex flex-col gap-2">
+        <Skeleton className="h-4 w-40" />
+        <Skeleton className="h-3 w-56" />
+      </span>
+      <span className="flex flex-col gap-3">
+        {Array.from({ length: rows }, (_, i) => (
+          <span key={i} className="flex items-center gap-4">
+            <Skeleton className="h-4 w-20" />
+            <Skeleton className="size-9 rounded-pill" />
+            <Skeleton className="h-4 w-16" />
+            <Skeleton className="h-5 w-20 rounded-pill" />
+            <Skeleton className="h-4 flex-1" />
+          </span>
+        ))}
+      </span>
+    </GlassCard>
+  )
+}
+
+/** The shape of an EngineCard on the Fleet page. */
+export function EngineCardSkeleton({ className }: { className?: string }) {
+  return (
+    <GlassCard as="div" aria-busy="true" aria-label="Loading" padding="sm" className={cn('flex flex-col gap-3', className)}>
+      <span className="flex items-center justify-between">
+        <Skeleton className="h-4 w-20" />
+        <Skeleton className="h-5 w-16 rounded-pill" />
+      </span>
+      <span className="flex items-center gap-3">
+        <Skeleton className="size-12 rounded-pill" />
+        <Skeleton className="h-7 w-16" />
+      </span>
+      <Skeleton className="h-8 w-full" />
+      <Skeleton className="h-3 w-28" />
+    </GlassCard>
+  )
+}
+
+/** The shape of a gauge card: a header, the ring and a strip. */
+export function GaugeCardSkeleton({ className }: { className?: string }) {
+  return (
+    <GlassCard as="div" aria-busy="true" aria-label="Loading" className={cn('flex flex-col items-center gap-4', className)}>
+      <Skeleton className="h-4 w-32 self-start" />
+      <Skeleton className="size-44 rounded-pill" />
+      <Skeleton className="h-8 w-full" />
+    </GlassCard>
+  )
+}

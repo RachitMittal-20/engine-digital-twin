@@ -3,6 +3,7 @@
 // Every helper throws ApiError on a non-2xx answer, with the server's message, so callers show it as is.
 import type {
   ComponentId,
+  ComponentsInfo,
   EngineDetail,
   EngineHistory,
   FleetSnapshot,
@@ -74,6 +75,9 @@ export const getMaintenance = (signal?: AbortSignal) => request<MaintenancePlan>
 
 /** GET /api/model: model contract, metrics.json and live inference latency. */
 export const getModel = (signal?: AbortSignal) => request<ModelCard>('/api/model', { signal })
+
+/** GET /api/components: component names and roles (ADR-0015). Loaded once by the fleet store. */
+export const getComponents = (signal?: AbortSignal) => request<ComponentsInfo>('/api/components', { signal })
 
 /** POST /api/replay/speed: 0.1x to 20x; applies from the next tick. */
 export const setReplaySpeed = (speed: number) =>

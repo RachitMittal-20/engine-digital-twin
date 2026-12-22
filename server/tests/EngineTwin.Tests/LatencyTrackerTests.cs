@@ -57,6 +57,29 @@ public sealed class LatencyTrackerTests
 
         Assert.Equal(0, tracker.Snapshot().Samples);
         Assert.Equal(0, tracker.Snapshot().TotalCalls);
+        Assert.Equal(0, tracker.Snapshot().TotalPredictions);
+    }
+
+    [Fact]
+    public void Rows_are_summed_across_calls_and_outlive_the_window()
+    {
+        // "Predictions served" on the model card (step 7) is rows scored, not calls made, and counts past the window.
+        var tracker = new LatencyTracker(2);
+        tracker.Record(1.0, rows: 20);
+        tracker.Record(1.0, rows: 19);
+        tracker.Record(1.0, rows: 20);
+
+        var s = tracker.Snapshot();
+
+        Assert.Equal(3, s.TotalCalls);
+        Assert.Equal(59, s.TotalPredictions);
+        Assert.Equal(2, s.Samples);
+    }
+
+    [Fact]
+    public void Record_rejects_a_negative_row_count()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new LatencyTracker().Record(1.0, rows: -1));
     }
 
     [Theory]
@@ -78,5 +101,6 @@ public sealed class LatencyTrackerTests
         timed.PredictBatch([]);
 
         Assert.Equal(2, tracker.Snapshot().TotalCalls);
+        Assert.Equal(0, tracker.Snapshot().TotalPredictions); // empty batches score no rows
     }
 }

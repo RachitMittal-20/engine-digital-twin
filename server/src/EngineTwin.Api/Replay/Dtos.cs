@@ -142,9 +142,22 @@ public sealed record ModelDto(ModelInfoDto Model, JsonElement? Metrics, Inferenc
 public sealed record ModelInfoDto(string File, string Type, int FeatureCount, int Window, double RulCap, string InputName, string OutputName);
 
 /// <summary>Rolling inference latency. Milliseconds. Null values mean "no tick measured yet".</summary>
+/// <param name="TotalPredictions">Rows scored by the timed per-tick calls since start (one row = one engine at one
+/// cycle): the dashboard's "predictions served". Back-fill calls are not included (ADR-0024).</param>
 public sealed record InferenceDto(
-    int WindowSize, int Samples, long TotalCalls, double? P50Ms, double? P95Ms, double? LastMs, double? MaxMs,
+    int WindowSize, int Samples, long TotalCalls, long TotalPredictions, double? P50Ms, double? P95Ms, double? LastMs, double? MaxMs,
     int FleetSize, string Measured);
+
+/// <summary>
+/// GET /api/components: display names and roles of the seven components, read from components.json (ADR-0015, ADR-0031).
+/// The dashboard labels parts and tells root-cause candidates from derived parts with it, so the role lives in data only.
+/// </summary>
+/// <param name="Disclaimer">The "indicative" sentence to show next to component health (ADR-0011).</param>
+/// <param name="Components">All seven, in gas-path order.</param>
+public sealed record ComponentsDto(string Disclaimer, IReadOnlyList<ComponentInfoDto> Components);
+
+/// <summary>One component: id ("Hpc"), short name ("HPC"), long label ("High-pressure compressor"), role ("RootCauseCandidate" or "Derived").</summary>
+public sealed record ComponentInfoDto(string Id, string Name, string Label, string Role);
 
 /// <summary>Health bands (ADR-0013) and the planner margin (ADR-0015).</summary>
 public sealed record HealthInfoDto(double HealthyMin, double WatchMin, int SafetyMarginCycles, double CyclesPerDay);

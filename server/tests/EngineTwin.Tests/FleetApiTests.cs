@@ -150,7 +150,25 @@ public sealed class FleetApiTests(FleetApiFactory factory) : IClassFixture<Fleet
         var p50 = inference.GetProperty("p50Ms").GetDouble();
         var p95 = inference.GetProperty("p95Ms").GetDouble();
         Assert.True(p50 > 0 && p95 >= p50, $"expected 0 < p50 <= p95, got p50={p50} p95={p95}");
+        // Every timed call scores at least one engine, so rows served can never fall below calls made (step 7 model card).
+        Assert.True(inference.GetProperty("totalPredictions").GetInt64() >= inference.GetProperty("totalCalls").GetInt64());
         Assert.Equal(70, root.GetProperty("health").GetProperty("healthyMin").GetDouble());
+    }
+
+    [Fact]
+    public async Task Components_lists_seven_parts_with_names_and_roles_from_the_data_file()
+    {
+        using var client = factory.CreateClient();
+
+        var info = await client.GetFromJsonAsync<ComponentsDto>("/api/components", Ct);
+
+        Assert.NotNull(info);
+        Assert.Equal(Components, info.Components.Select(c => c.Id)); // gas-path order, same ids as the snapshot
+        Assert.Contains("Indicative", info.Disclaimer);
+        // ADR-0015: only Fan and HPC degrade in FD003, so only they are root-cause candidates.
+        Assert.Equal(["Fan", "Hpc"], info.Components.Where(c => c.Role == "RootCauseCandidate").Select(c => c.Id));
+        Assert.All(info.Components, c => Assert.Contains(c.Role, new[] { "RootCauseCandidate", "Derived" }));
+        Assert.Equal("HPC", info.Components.Single(c => c.Id == "Hpc").Name);
     }
 
     [Fact]
@@ -192,7 +210,7 @@ public sealed class FleetApiTests(FleetApiFactory factory) : IClassFixture<Fleet
 
         var json = await client.GetStringAsync("/openapi/v1.json", Ct);
 
-        foreach (var path in new[] { "/api/fleet", "/api/engines/{id}", "/api/engines/{id}/history", "/api/maintenance", "/api/model", "/api/replay/speed" })
+        foreach (var path in new[] { "/api/fleet", "/api/engines/{id}", "/api/engines/{id}/history", "/api/maintenance", "/api/model", "/api/components", "/api/replay/speed" })
             Assert.Contains($"\"{path}\"", json);
     }
 

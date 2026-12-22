@@ -62,3 +62,11 @@ export function formatAgo(epochMs: number, now: number = Date.now()): string {
   if (minutes < 60) return `${minutes} min ago`
   return `${Math.round(minutes / 60)} h ago`
 }
+
+const dateFormat = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', month: 'short', day: 'numeric' })
+
+/** "Thu, Dec 24" from an ISO 8601 string (the planner's service date, shown in local time). Invalid input prints an en dash. */
+export function formatDate(iso: string | null | undefined): string {
+  const ms = iso ? Date.parse(iso) : Number.NaN
+  return Number.isFinite(ms) ? dateFormat.format(ms) : '–'
+}

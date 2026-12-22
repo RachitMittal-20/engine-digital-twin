@@ -199,6 +199,8 @@ export interface InferenceStats {
   windowSize: number
   samples: number
   totalCalls: number
+  /** Rows scored by the timed per-tick calls since start (one row = one engine at one cycle): "predictions served". */
+  totalPredictions: number
   p50Ms: number | null
   p95Ms: number | null
   lastMs: number | null
@@ -212,6 +214,26 @@ export interface HealthInfo {
   watchMin: number
   safetyMarginCycles: number
   cyclesPerDay: number
+}
+
+/** "RootCauseCandidate" (Fan, HPC in FD003) or "Derived" (moves when a root cause degrades). ADR-0015. */
+export type ComponentRole = 'RootCauseCandidate' | 'Derived'
+
+/** GET /api/components: names and roles from components.json (Replay/Dtos.cs ComponentsDto). Read once. */
+export interface ComponentsInfo {
+  /** The "indicative" sentence to show beside component health (ADR-0011). */
+  disclaimer: string
+  /** All seven, in gas-path order. */
+  components: ComponentInfo[]
+}
+
+export interface ComponentInfo {
+  id: ComponentId
+  /** Short name: "HPC", "Nozzle/Bypass". */
+  name: string
+  /** Long name: "High-pressure compressor". */
+  label: string
+  role: ComponentRole
 }
 
 // ---- Troubleshooting (server/src/EngineTwin.Api/Troubleshooting/TroubleshootDtos.cs) -----------------------------

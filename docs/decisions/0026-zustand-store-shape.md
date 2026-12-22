@@ -1,7 +1,7 @@
 # ADR-0026: Two Zustand stores: a live fleet store that owns the SignalR connection, and a UI store
 
 - **Date:** 2026-12-23
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0030 (in part)
 
 ## Context
 The browser receives a fleet snapshot on every tick over SignalR (ADR-0018). The sidebar badges, the TopBar's live indicator, KPI sparklines, the fleet table and the 3D twin all read from it, while the maintenance plan comes from REST and is not pushed. Some state is pure view preference (the time range, the page header). Constraints: up to 26 ticks a second at 20x speed, so a tick must not re-render components that do not use the changed data; the connection must reconnect by itself after an API restart; the brief names Zustand.

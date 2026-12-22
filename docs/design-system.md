@@ -10,7 +10,8 @@ The style follows the reference screenshots in `docs/design-reference/` (ADR-000
 2. **Status is never colour alone.** Every status has an icon and a word as well as its colour (`StatusPill`, badges with an accessible label, `DeltaPill` with an arrow and a sign).
 3. **Numbers are set in a monospace face with tabular figures.** Live values change every tick, and with fixed-width digits they do not shift sideways as they update. The mono face also makes figures read like instrument readouts, which suits a monitoring tool.
 4. **One signature element.** The `RadialGauge` is drawn as a compressor stage seen end-on: swept blades light up to the value. Everything around it stays plain.
-5. **Motion answers the user.** The nav pill and the range pill slide when you choose something. Nothing animates on its own except the live dot. Under `prefers-reduced-motion` everything is instant (CSS reset plus `MotionConfig reducedMotion="user"`; ECharts `animation: false`).
+5. **Motion answers the user, or a change in the data.** The nav pill and segmented controls slide when you choose something. Live figures count to each new value (`AnimatedNumber`), and cards fade in once when a page first renders (`FadeIn`). Nothing loops on its own except the live dot. Under `prefers-reduced-motion` everything is instant: a CSS reset, `MotionConfig reducedMotion="user"` and `useReducedMotion()` in the components (ADR-0032). ECharts animation is off for everyone: the charts redraw every tick, and its draw-in animation would replay on each one.
+6. **Nothing shifts as data arrives.** Skeletons have the final shape, charts have a fixed height, strips keep empty slots, and hover detail goes into a fixed readout line, not a tooltip that pushes content.
 
 ## Tokens
 
@@ -19,8 +20,8 @@ The style follows the reference screenshots in `docs/design-reference/` (ADR-000
 | Token | Value | Use |
 |---|---|---|
 | `--bg-0` | `#0c0916` | Page: near-black with a violet cast |
-| `--bg-1` | `#120e20` | Sidebar rail; opaque fallback for glass where `backdrop-filter` is unsupported |
-| `--bg-2` | `#191723` | Chart surface as composited (used to validate the series palette) |
+| `--bg-1` | `#120e20` | Sidebar rail |
+| `--bg-2` | `#191723` | Chart surface as composited (used to validate the series palette and the heat ramp) |
 | `--glow-violet` | `rgb(122 76 255 / 0.6)` | Glow at the top left of the page, 80 × 56 rem |
 | `--glow-teal` | `rgb(46 196 214 / 0.4)` | Glow at the top right, 68 × 48 rem |
 | `--glow-magenta` | `rgb(222 76 180 / 0.4)` | Glow at the bottom, 100 × 48 rem |
@@ -31,15 +32,16 @@ The style follows the reference screenshots in `docs/design-reference/` (ADR-000
 | `--glass-border` / `--glass-border-strong` | white at 9% / 16% | 1px card edge; focused or active edge |
 | `--glass-edge-top` / `--glass-edge-mid` | white at 24% / 6% | The light gradient border: brightest along the top edge, gone by 80% of the height |
 | `--glass-highlight` | white at 8% | 1px inset light just inside the top edge |
-| `--glass-blur` | `20px` | Backdrop blur of glass |
 
-The glows are drawn by the `page-glow` utility. Each fades through a 40% stop at 35% of its radius, so it has a bright core and a long, soft tail. The `glass` utility paints, bottom to top: the scrim, the tint, the white fill, then the gradient border (a masked `::before`). Where `backdrop-filter` is not supported, the scrim is replaced by opaque `--bg-1`.
+The glows are drawn by the `page-glow` utility. Each fades through a 40% stop at 35% of its radius, so it has a bright core and a long, soft tail. The `glass` utility paints, bottom to top: the scrim, the tint, the white fill, then the gradient border (a masked `::before`).
+
+**Glass has no backdrop blur (ADR-0033).** Behind the cards there are only the smooth glows, which the scrim already dims. Measured, a 20px blur changed the picture by about 1.5 levels in 255, and it cut the live pages from 60 fps to 6 or 7 fps in software-composited Chromium. Only the sidebar (nothing repaints behind it) and the chart tooltip (shown only on hover) keep a blur. If a future element floats over moving content, give it its own frosted utility and measure it.
 
 ### Text
 
 Contrast was computed by `web/src/lib/tokens.test.ts`, which reads `tokens.css` and fails the build if a text token drops below 4.5:1. It checks three backgrounds:
 - **Page:** plain `--bg-0`.
-- **Worst glass:** the glass layers (scrim, tints, and the brightest fill, white at 8.5%) over each glow at its peak. The teal glow is the worst one, because teal is the brightest of the three.
+- **Worst glass:** the glass layers (scrim, tints, and the brightest fill, white at 8.5%) over each glow at its peak. The teal glow is the worst one, because teal is the brightest of the three. With no blur, this composite is exactly what the browser draws.
 - **Bare page under a glow:** each glow at its peak with no card in between. Only `--ink-1` and `--ink-2` are allowed there. That covers the TopBar title and subtitle, and page-section titles and descriptions (`SectionHeader` at level 2 uses `--ink-2` for its description for this reason).
 
 | Token | Value | Use | On page | On worst glass | Bare, under a glow |
@@ -65,9 +67,22 @@ Contrast was computed by `web/src/lib/tokens.test.ts`, which reads `tokens.css` 
 | 4 | `--series-4` | `#d957c0` magenta |
 
 The order is fixed and is part of the colour-blind safety. It was checked with the dataviz palette validator in dark mode against `--bg-2`. All checks pass: lightness band, chroma floor, worst adjacent CVD ΔE 11.9 (deuteranopia), worst adjacent normal-vision ΔE 20.7, and 3:1 contrast. Rules that follow from it:
-- **Never put teal and magenta next to each other.** Their CVD ΔE is about 1 under deuteranopia. For that reason, charts where every pair of series must be told apart (scatter, small multiples) use **at most three series**.
+- **Never put teal and magenta next to each other.** Their CVD ΔE is about 1 under deuteranopia. For that reason, charts where every pair of series must be told apart (scatter, small multiples, the top-3 RUL chart) use **at most three series**.
 - Series colours are for marks (lines, bars, dots). Text, values and legends use the ink tokens.
 - No fifth colour is generated. Further series fold into "Other" or move to small multiples.
+- **Colour follows the entity, not its rank.** When the set of series changes (the top 3 engines rotate), an engine keeps its slot and a newcomer takes a freed one (`assignSlots` in `fleetMetrics.ts`).
+
+### Heat ramp (magnitude, one hue)
+
+| Token | Value | Health | Cell text |
+|---|---|---|---|
+| `--heat-0` | `#221e32` | 90 and up | `--ink-2` |
+| `--heat-1` | `#372f55` | 70 to 90 | `--ink-1` |
+| `--heat-2` | `#514380` | 40 to 70 | `--ink-1` |
+| `--heat-3` | `#725cb6` | 20 to 40 | `--ink-1` |
+| `--heat-4` | `#9d7cff` | below 20 | `--ink-on-accent`, semibold |
+
+`--series-1` mixed into `--bg-2` in OKLab at 8, 26, 46, 70 and 100%. Lightness rises at every step and brighter means more degraded. `tokens.test.ts` checks both the rise and every cell label at 4.5:1 or more. It is used only by `HeatGrid` (ADR-0031). It is not a status scale: the cells always print their value, and the legend names the cut-offs.
 
 ### Status (state only)
 
@@ -78,7 +93,7 @@ The order is fixed and is part of the colour-blind safety. It was checked with t
 | Critical | `#f4527a` | `#ff92aa` | octagon-alert | Health below 40 |
 | Serviced | `#8c87a3` | `#c9c5da` | wrench | Waiting to restart (ADR-0021) |
 
-Status colours are never used as chart series, and series colours never stand for a status. Watch amber and series amber are close, so a status is always identified by its icon and word. Deltas reuse the status inks: better is `--status-healthy-ink`, worse is `--status-critical-ink`, and no change is `--ink-2`.
+Series colours never stand for a status. Status colours are not used as chart series, **with one exception: a chart whose series are the statuses themselves.** The Overview's status-mix stacked area (ADR-0029) is coloured Critical, Watch, Healthy and Serviced in the status colours, and its legend and table carry the status words. Watch amber and series amber are close, so a status is always identified by its word as well. Deltas reuse the status inks: better is `--status-healthy-ink`, worse is `--status-critical-ink`, and no change is `--ink-2`.
 
 ### Type
 
@@ -91,7 +106,7 @@ Status colours are never used as chart series, and series colours never stand fo
 | `text-hero` | 44 / 48 | The single headline figure of a page |
 | `text-figure` | 32 / 36 | KPI and gauge figures |
 | `text-h1` | 24 / 32 | Page title (TopBar) |
-| `text-h2` | 20 / 28 | Page sections |
+| `text-h2` | 20 / 28 | Page sections; the RUL figure on engine cards |
 | `text-h3` | 16 / 22 | Card titles |
 | `text-body` | 14 / 22 | Body text |
 | `text-label` | 13 / 18 | Labels, controls |
@@ -108,8 +123,8 @@ Text is set in sentence case. There are no all-caps labels; the sidebar group la
 | `--round-control` | 10px | Buttons, inputs, focus outline |
 | `--round-pill` | 999px | Pills, badges, segmented controls |
 | `--focus-ring` | `#c4b1ff`, 2px, 2px offset | `:focus-visible` on every interactive element |
-| `--motion-ease` | `cubic-bezier(0.22, 1, 0.36, 1)` | Ease-out for UI transitions |
-| `--motion-fast` / `--motion-base` | 120 / 220 ms (0 under reduced motion) | Colour transitions, gauge blades |
+| `--motion-ease` | `cubic-bezier(0.22, 1, 0.36, 1)` | Ease-out for UI transitions and the count-up |
+| `--motion-fast` / `--motion-base` | 120 / 220 ms (0 under reduced motion) | Colour transitions, gauge blades, bar widths |
 
 The radius steps down by level: card, then the things inside a card, then controls. Nesting stays legible this way, instead of every block sharing one radius.
 
@@ -122,32 +137,61 @@ Each component is in its own file in `web/src/components/`. A comment at the top
 | `AppShell` | Page backdrop with glows, the `Sidebar`, the `TopBar` and the routed page. Includes a skip link. |
 | `Sidebar` | Our logo mark (`LogoMark`), the groups Monitor (Overview, Fleet, Digital twin) and Act (Maintenance, Reports), and Settings at the foot. The active item has a sliding glass pill. Live badges: Critical engines on Fleet, Immediate and High services on Maintenance. Collapses to a 72px icon rail below 1024px. |
 | `TopBar` | Page title and subtitle (set by each page through `usePageHeader`), the `TimeRangePill`, the `LiveIndicator` and the page's export button. |
-| `TimeRangePill` | 50 cycles / 200 cycles / All. Built on native radio inputs, so keyboard support needs no extra code. Persisted in localStorage. |
+| `SegmentedControl` | A row of options on native radio inputs, with a sliding pill on the chosen one. Optional icons, and a visible label (`showLegend`) next to an always-present legend for screen readers. Used for the chart toggle, the Fleet status filter and the sort. |
+| `TimeRangePill` | 50 cycles / 200 cycles / All, built on `SegmentedControl`. Persisted in localStorage. |
+| `Select` | A native `<select>` in glass, with a real `<label>` and a chevron. Used for the Fleet part filter. |
 | `LiveIndicator` | Connection state: Live (with speed), Stale (no snapshot for 3 tick intervals), Connecting, Reconnecting, or Offline with a retry countdown. Changes are announced in a polite live region. |
-| `GlassCard` | The glass surface: scrim, tint, fill and gradient top edge. Padding sizes `sm` / `md` / `lg`; `raised` for selected items (`glass-raised`, which brightens the fill and keeps the scrim). |
-| `KpiCard` | Icon tile, label, delta pill, figure and unit, sparkline, caption. |
-| `Sparkline` | 2px line, 10% wash and an end dot with a surface ring. Plain SVG, decorative, because the card states the value. |
+| `GlassCard` | The glass surface: scrim, tint, fill and gradient top edge, no blur. Padding sizes `sm` / `md` / `lg`; `raised` for selected items (`glass-raised`, which brightens the fill and keeps the scrim). |
+| `KpiCard` | Icon tile, label, delta pill, figure (a string or an `AnimatedNumber`) and unit, sparkline, caption. |
+| `StatTile` | A labelled figure (`dt` / `dd`) inside a card, with an optional unit and caption. Used by the model card. |
+| `AnimatedNumber` | A live number that counts to each new value in 450 ms, from wherever it is. Frames are written to the DOM, not React state (ADR-0033). A screen-reader copy holds the final value. Instant under reduced motion. |
+| `FadeIn` | A 4px rise and fade, staggered 40 ms by index (capped at 12). Used for cards on a page's first render only. Static under reduced motion. |
+| `Sparkline` | 2px line, a soft wash and an end dot with a surface ring. Plain SVG, decorative, because the card states the value. Pass `domain` when sparklines sit side by side, so they share one scale (engine cards use 0 to 125). |
+| `HealthRing` | A small ring in the status colour with the health number inside. `role="img"` with a label such as "Health 42, Watch". |
 | `StatusPill` | Icon, word and an optional count on a tinted fill. |
 | `DeltaPill` | Arrow and signed value. Its colour depends on whether up is good; the accessible label says "better" or "worse". |
 | `RadialGauge` | The blade ring. `role="meter"` with a value text. Coloured by status or by a tone. |
+| `TickStrip` | One small column per recent tick, oldest on the left, the newest at full strength. Empty slots stay as stubs, so the width never changes. Used under the availability gauge. |
+| `BarList` | Horizontal bars in HTML, grouped under small headings, with the value as text at the end of each row. Used for "Degradation by component". |
+| `DataTable` | A real `<table>` with typed columns and optional row clicks. Used for "Priority engines". |
+| `HeatGrid` | A real `<table>` on the heat ramp, with the value in every cell, a fixed readout line for the hovered or focused cell, a legend, row tags ("derived") and a ringed highlighted row. |
 | `SectionHeader` | Title, one-line description and actions on the right. |
 | `EmptyState` | Icon, a statement of why there is nothing to show, and the next step. The `error` tone uses `role="alert"`. |
-| `Skeleton`, `SkeletonText`, `KpiCardSkeleton`, `ChartCardSkeleton` | Placeholders shaped like what is loading. The pulse stops under reduced motion. |
-| `Button` | Variants: primary (one per screen), glass, ghost. Passing `href` renders a link. |
-| `EChart` (`web/src/charts/`) | The one ECharts wrapper (ADR-0025): token theme, modular imports, reduced-motion aware, an aria description, and a "Show data" table. |
+| `Skeleton`, `SkeletonText`, `KpiCardSkeleton`, `ChartCardSkeleton`, `TableSkeleton`, `EngineCardSkeleton`, `GaugeCardSkeleton` | Placeholders shaped like what is loading. The pulse stops under reduced motion. |
+| `Button` | Variants: primary (one per screen), glass, ghost. `href` renders a link, `to` renders a router link. |
+| `EChart` (`web/src/charts/`) | The one ECharts wrapper (ADR-0025): token theme, modular imports (legend included), ECharts animation always off, an aria description, and a "Show data" table. |
+
+## Pages
+
+- **Overview (`/`):**
+  - Greeting and "N engines need attention" in the TopBar.
+  - 4 KPI cards (fleet health, engines at risk, mean RUL, anomalies in the last 50 cycles), 3 columns each at xl.
+  - The hero chart (8 columns): top-3 RUL or status mix (ADR-0029). Fleet availability (4): gauge plus `TickStrip`.
+  - Priority engines (8). Degradation by component (4).
+  - The model card as a full-width row of 4 `StatTile`s: model type, test RMSE from `metrics.json`, live latency p50/p95, predictions served.
+  - Captions name the real window while the browser-built trend fills (ADR-0030).
+- **Fleet (`/fleet`):**
+  - A filter bar: status, part below Healthy, sort, "Showing n of N".
+  - 20 engine cards: 5 columns at xl, 4 at lg, 3 at md, 2 at sm.
+  - The component health map below the cards, in the same filter and sort.
 
 ## Charts
 
 - Grid and axes are solid 1px hairlines (`--chart-grid`, `--chart-axis`), never dashed.
-- Lines are 2px with a soft glow in their own colour (`shadowBlur` 12, `--chart-line-glow`). Area fills are a vertical gradient from the series colour at 35% (`--chart-area-top`) down to 0% at the baseline. Both come from `lineSeriesStyle(color)` in `echartsTheme.ts`, so every chart gets the same look. Bars are at most 24px wide with 4px rounded ends.
-- Reference lines (thresholds) are dashed at 1.5px in the secondary ink, with no glow, and end in a name and a number ("Healthy from 70").
+- **Lines:** 2px with a soft glow in their own colour (`shadowBlur` 12, `--chart-line-glow`).
+- **Area fills:** a vertical gradient from the series colour at 35% (`--chart-area-top`) down to 0% at the baseline. Both come from `lineSeriesStyle(color)` in `echartsTheme.ts`. **Area fills are for a single line.** With several lines (the top-3 RUL chart) pass `area: false`: each gradient spans its own series, so lines that start at different cycles leave hard-edged bands that read as data.
+- **Stacked areas:** `stackedAreaStyle(color)`, a flat fill at 55% with a 2px line in the surface colour between bands.
+- **Bars:** at most 24px wide with 4px rounded ends.
+- Reference lines (thresholds) are dashed at 1.5px in the secondary ink, with no glow, and end in a name and a number ("Healthy from 70", "Service due at 30").
 - One series has no legend; the chart title says what it shows. Two or more series always have a legend.
 - Never two y-axes on one chart.
+- When series sit at different points in their lives, align them on time before now ("cycles before now", 0 printed as "now"), not on absolute cycle.
 - Every chart has a description for screen readers and a "Show data" table.
 
 ## Writing
 
 - Use sentence case and plain verbs. Name things the way an engineer on the floor would, not the way the code does.
-- A button says what happens: "Export report", "Try again".
+- A button says what happens: "Export report", "Try again", "Clear filters".
 - Errors say what failed and how to fix it. They never apologise.
+- Heuristic views say "indicative" (component health, the heat map, degradation by component).
 - Values on `/styleguide` are samples and say so. Real numbers come only from the running API or from `docs/performance.md` (project honesty rules).

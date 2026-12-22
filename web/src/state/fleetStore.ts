@@ -3,7 +3,11 @@
 //   snapshot    : the latest FleetSnapshot pushed by FleetReplayService (ADR-0018)
 //   trend       : fleet-level numbers per tick, for sparklines and trend charts (fleetReducers.ts)
 //   events      : service events log (ADR-0021)
-//   maintenance : GET /api/maintenance, refreshed at most every MAINTENANCE_REFRESH_MS while snapshots arrive
+//   maintenance : GET /api/maintenance, fetched once per new tick (one request at a time; a failure waits
+//                 RETRY_AFTER_MS), so the plan describes the same tick as the snapshot (ADR-0030)
+//   histories   : recent cycles per engine (RUL, health), seeded once from GET /api/engines/{id}/history and grown by
+//                 one point per snapshot (ADR-0030). Read by the Overview's top-3 RUL chart and the Fleet sparklines.
+//   components  : GET /api/components (names, roles; ADR-0015, ADR-0031), loaded once, retried on later snapshots
 // The HubConnection object lives in module scope, not in state: it is not data, and components never touch it.
 // Started once by main.tsx (connectFleet), read everywhere through selectors (useFleetStore(s => s.snapshot)).
 import {
@@ -14,10 +18,28 @@ import {
   LogLevel,
 } from '@microsoft/signalr'
 import { create } from 'zustand'
-import { getMaintenance } from '../api/client'
-import { HubEvents, HubMethods, type EngineHistory, type FleetSnapshot, type MaintenancePlan, type SensorId } from '../api/types'
+import { getComponents, getHistory, getMaintenance } from '../api/client'
+import {
+  HubEvents,
+  HubMethods,
+  type ComponentsInfo,
+  type EngineHistory,
+  type FleetSnapshot,
+  type MaintenancePlan,
+  type SensorId,
+} from '../api/types'
 import { backoffDelay } from './backoff'
-import { appendEvents, appendTrend, type LoggedServiceEvent, type TrendPoint } from './fleetReducers'
+import {
+  HISTORY_LENGTH,
+  appendEvents,
+  appendHistories,
+  appendTrend,
+  mergeSeed,
+  planIsStale,
+  type EngineHistories,
+  type LoggedServiceEvent,
+  type TrendPoint,
+} from './fleetReducers'
 
 /** What the live indicator shows. "idle" only before connectFleet() is called. */
 export type ConnectionStatus = 'idle' | 'connecting' | 'live' | 'reconnecting' | 'offline'
@@ -47,13 +69,18 @@ export interface FleetStore {
   trend: TrendPoint[]
   events: LoggedServiceEvent[]
   maintenance: MaintenanceSlice
+  histories: EngineHistories
+  /** Null until GET /api/components answers (or if the API is older than step 7). */
+  components: ComponentsInfo | null
+  /** Why /api/components failed last (e.g. an API older than step 7); cleared on success. */
+  componentsError: string | null
 }
 
 /** Hub path, proxied to the API by vite.config.ts in development. */
 const HUB_URL = '/hubs/fleet'
 
-/** The schedule changes slowly; refreshing it every 5 s is plenty and keeps request volume flat at 20x speed. */
-export const MAINTENANCE_REFRESH_MS = 5_000
+/** A failed plan, history or components request is not repeated sooner than this, so a broken API is not hammered at 20x. */
+export const RETRY_AFTER_MS = 5_000
 
 const initialState: FleetStore = {
   connection: { status: 'idle', attempt: 0, nextRetryAt: null, lastError: null, lastMessageAt: null },
@@ -61,6 +88,9 @@ const initialState: FleetStore = {
   trend: [],
   events: [],
   maintenance: { plan: null, fetchedAt: null, error: null },
+  histories: {},
+  components: null,
+  componentsError: null,
 }
 
 /** The store hook. Use a selector: useFleetStore(s => s.connection.status). */
@@ -70,7 +100,15 @@ export const useFleetStore = create<FleetStore>()(() => initialState)
 
 let connection: HubConnection | null = null
 let retryTimer: ReturnType<typeof setTimeout> | null = null
+// Plan fetching: one request at a time; a tick that arrives meanwhile asks for one more fetch when it ends.
 let maintenanceInFlight = false
+let maintenanceWanted = false
+let maintenanceFailedAt = 0
+// History seeding (ADR-0030): ids with a request in flight, and ids whose last request failed (epoch ms of the failure).
+const seedInFlight = new Set<number>()
+const seedFailedAt = new Map<number, number>()
+let componentsInFlight = false
+let componentsFailedAt = 0
 
 // Merges a partial connection update into state.
 function setConnection(patch: Partial<ConnectionInfo>) {
@@ -81,29 +119,82 @@ function setConnection(patch: Partial<ConnectionInfo>) {
 function applySnapshot(snapshot: FleetSnapshot) {
   useFleetStore.setState((s) => {
     const restarted = s.snapshot !== null && snapshot.tick < s.snapshot.tick // API restarted: start the logs over
+    if (restarted) seedFailedAt.clear()
     return {
       snapshot,
       trend: appendTrend(restarted ? [] : s.trend, snapshot),
       events: appendEvents(restarted ? [] : s.events, snapshot),
+      histories: appendHistories(restarted ? {} : s.histories, snapshot),
       connection: { ...s.connection, status: 'live', attempt: 0, nextRetryAt: null, lastError: null, lastMessageAt: Date.now() },
     }
   })
+  // Every new tick changes RUL and dates in the plan, so it is fetched again (at most once per tick, ADR-0030).
   void refreshMaintenance()
+  seedHistories()
+  void loadComponents()
 }
 
-/** Fetches the schedule if the last copy is older than MAINTENANCE_REFRESH_MS (or `force`). Errors are kept, not thrown. */
-export async function refreshMaintenance(force = false): Promise<void> {
-  const { fetchedAt } = useFleetStore.getState().maintenance
-  if (maintenanceInFlight || (!force && fetchedAt !== null && Date.now() - fetchedAt < MAINTENANCE_REFRESH_MS)) return
+/**
+ * Requests the REST history of every engine whose series is not seeded yet (new on page load, or joined the fleet).
+ * One request per engine at a time; a failure waits RETRY_AFTER_MS. The answer is merged by mergeSeed, which keeps
+ * live points that arrived meanwhile. Called after every snapshot; cheap when everything is seeded.
+ */
+function seedHistories() {
+  const { histories } = useFleetStore.getState()
+  const now = Date.now()
+  for (const [key, series] of Object.entries(histories)) {
+    const id = Number(key)
+    if (series.seeded || seedInFlight.has(id) || now - (seedFailedAt.get(id) ?? -Infinity) < RETRY_AFTER_MS) continue
+    seedInFlight.add(id)
+    getHistory(id, { last: HISTORY_LENGTH })
+      .then((history) => {
+        seedFailedAt.delete(id)
+        useFleetStore.setState((s) => ({ histories: mergeSeed(s.histories, history) }))
+      })
+      .catch(() => seedFailedAt.set(id, Date.now()))
+      .finally(() => seedInFlight.delete(id))
+  }
+}
+
+/** Loads component names and roles once. Kept null on failure (an API older than step 7 has no /api/components). */
+async function loadComponents(): Promise<void> {
+  if (useFleetStore.getState().components || componentsInFlight || Date.now() - componentsFailedAt < RETRY_AFTER_MS) return
+  componentsInFlight = true
+  try {
+    useFleetStore.setState({ components: await getComponents(), componentsError: null })
+  } catch (error) {
+    componentsFailedAt = Date.now()
+    useFleetStore.setState({ componentsError: messageOf(error) })
+  } finally {
+    componentsInFlight = false
+  }
+}
+
+/**
+ * Fetches the schedule when the stored plan is not for the snapshot's tick (planIsStale). At most one request is in
+ * flight: a tick that arrives meanwhile marks the plan as wanted, and one more fetch runs when the current one ends,
+ * so at 20x ticks are skipped rather than queued. A failure waits RETRY_AFTER_MS. Errors are kept, not thrown.
+ */
+export async function refreshMaintenance(): Promise<void> {
+  const { maintenance, snapshot } = useFleetStore.getState()
+  if (!planIsStale(maintenance.plan?.tick ?? null, snapshot?.tick ?? null)) return
+  if (maintenanceInFlight) {
+    maintenanceWanted = true
+    return
+  }
+  if (Date.now() - maintenanceFailedAt < RETRY_AFTER_MS) return
   maintenanceInFlight = true
+  maintenanceWanted = false
   try {
     const plan = await getMaintenance()
     useFleetStore.setState({ maintenance: { plan, fetchedAt: Date.now(), error: null } })
   } catch (error) {
+    maintenanceFailedAt = Date.now()
     useFleetStore.setState((s) => ({ maintenance: { ...s.maintenance, error: messageOf(error) } }))
   } finally {
     maintenanceInFlight = false
   }
+  if (maintenanceWanted) void refreshMaintenance() // a newer tick arrived during the request
 }
 
 function messageOf(error: unknown): string {

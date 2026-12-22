@@ -1,6 +1,6 @@
 // lib/format.ts: the strings every component prints.
 import { describe, expect, it } from 'vitest'
-import { formatAgo, formatCycles, formatMs, formatNumber, formatPercent, formatSigned } from './format'
+import { formatAgo, formatCycles, formatDate, formatMs, formatNumber, formatPercent, formatSigned } from './format'
 
 describe('format', () => {
   it('formats numbers, compact past 10,000, and a dash for missing values', () => {
@@ -31,5 +31,11 @@ describe('format', () => {
     expect(formatAgo(now - 2_000, now)).toBe('just now')
     expect(formatAgo(now - 12_000, now)).toBe('12 s ago')
     expect(formatAgo(now - 180_000, now)).toBe('3 min ago')
+  })
+
+  it('prints a short date, and a dash for a bad one', () => {
+    expect(formatDate('2026-12-24T12:00:00Z')).toBe('Thu, Dec 24') // noon UTC is Dec 24 in every zone from UTC-11 to UTC+11
+    expect(formatDate('not a date')).toBe('–')
+    expect(formatDate(null)).toBe('–')
   })
 })
