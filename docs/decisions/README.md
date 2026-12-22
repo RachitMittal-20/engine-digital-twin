@@ -14,3 +14,7 @@ This folder holds the architecture decision records (ADRs) for Engine Digital Tw
 | [0008](0008-onnx-runtime-for-inference.md) | Run the model in C# with ONNX Runtime | Step 2 | Accepted |
 | [0009](0009-features-in-csharp-with-parity-test.md) | Features in C#, guarded by a parity test | Step 2 | Accepted |
 | [0010](0010-noise-floor-and-retrain.md) | Std/slope noise floor 1e-9; model retrained | Step 2 | Accepted |
+| [0011](0011-component-sensor-map-heuristic.md) | Component-to-sensor map: indicative heuristic in components.json | Step 3 | Accepted |
+| [0012](0012-anomaly-rule-baseline-zscore.md) | Anomalies: per-engine baseline z-score, 3 to raise, 3 to clear | Step 3 | Accepted |
+| [0013](0013-health-formula-and-bands.md) | Health scores: RUL-driven engine, drift-driven components, bands 70/40 | Step 3 | Accepted |
+| [0014](0014-planner-margin-rate-priority.md) | Planner: 20-cycle margin, 6 cycles/day, priority-first ranking | Step 3 | Accepted |

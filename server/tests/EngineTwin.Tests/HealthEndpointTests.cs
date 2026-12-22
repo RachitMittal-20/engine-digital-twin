@@ -6,11 +6,12 @@ namespace EngineTwin.Tests;
 
 /// <summary>
 /// Hosts the real Api in memory and calls GET /health. Passing proves the DI wiring in Program.cs, that the artifacts
-/// were copied into the build output, and that the ONNX model loads at startup.
+/// and Data/components.json were copied into the build output, that the ONNX model loads at startup, and that the
+/// component map validates against the feature spec (step 3, ADR-0011).
 /// </summary>
 public sealed class HealthEndpointTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
 {
-    private sealed record HealthResponse(string Status, string Model, string ModelType, int FeatureCount, int Window, double RulCap);
+    private sealed record HealthResponse(string Status, string Model, string ModelType, int FeatureCount, int Window, double RulCap, int Components);
 
     [Fact]
     public async Task Health_returns_ok_with_model_summary()
@@ -27,5 +28,6 @@ public sealed class HealthEndpointTests(WebApplicationFactory<Program> factory) 
         Assert.Equal(64, body.FeatureCount);
         Assert.Equal(30, body.Window);
         Assert.Equal(125.0, body.RulCap);
+        Assert.Equal(7, body.Components); // Fan, LPC, HPC, Combustor, HPT, LPT, Nozzle/Bypass
     }
 }

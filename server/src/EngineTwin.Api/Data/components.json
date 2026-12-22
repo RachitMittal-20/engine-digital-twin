@@ -1,0 +1,89 @@
+{
+  "about": "Component-to-sensor map for the engine twin. INDICATIVE HEURISTIC, not a physical model: see docs/decisions/0011-component-sensor-map-heuristic.md. Sensor symbols, descriptions and units: Saxena et al. (PHM08), Table 2. Resolution = smallest recording step in train_FD003.txt; used as the baseline std floor (ADR-0012). Loaded by EngineTwin.Api.Config.ComponentMapLoader, validated by EngineTwin.Core.Health.ComponentMap.Create.",
+  "disclaimer": "Indicative only: component health is inferred from where each sensor sits in the gas path. It is a heuristic, not a physical model of the engine.",
+  "sensors": [
+    { "id": "s1",  "symbol": "T2",        "description": "Total temperature at fan inlet",   "units": "°R" },
+    { "id": "s2",  "symbol": "T24",       "description": "Total temperature at LPC outlet",  "units": "°R",      "resolution": 0.01 },
+    { "id": "s3",  "symbol": "T30",       "description": "Total temperature at HPC outlet",  "units": "°R",      "resolution": 0.01 },
+    { "id": "s4",  "symbol": "T50",       "description": "Total temperature at LPT outlet",  "units": "°R",      "resolution": 0.01 },
+    { "id": "s5",  "symbol": "P2",        "description": "Pressure at fan inlet",            "units": "psia" },
+    { "id": "s6",  "symbol": "P15",       "description": "Total pressure in bypass-duct",    "units": "psia",    "resolution": 0.01 },
+    { "id": "s7",  "symbol": "P30",       "description": "Total pressure at HPC outlet",     "units": "psia",    "resolution": 0.01 },
+    { "id": "s8",  "symbol": "Nf",        "description": "Physical fan speed",               "units": "rpm",     "resolution": 0.01 },
+    { "id": "s9",  "symbol": "Nc",        "description": "Physical core speed",              "units": "rpm",     "resolution": 0.01 },
+    { "id": "s10", "symbol": "epr",       "description": "Engine pressure ratio (P50/P2)",   "units": "-",       "resolution": 0.01 },
+    { "id": "s11", "symbol": "Ps30",      "description": "Static pressure at HPC outlet",    "units": "psia",    "resolution": 0.01 },
+    { "id": "s12", "symbol": "phi",       "description": "Ratio of fuel flow to Ps30",       "units": "pps/psi", "resolution": 0.01 },
+    { "id": "s13", "symbol": "NRf",       "description": "Corrected fan speed",              "units": "rpm",     "resolution": 0.01 },
+    { "id": "s14", "symbol": "NRc",       "description": "Corrected core speed",             "units": "rpm",     "resolution": 0.01 },
+    { "id": "s15", "symbol": "BPR",       "description": "Bypass ratio",                     "units": "-",       "resolution": 0.0001 },
+    { "id": "s16", "symbol": "farB",      "description": "Burner fuel-air ratio",            "units": "-" },
+    { "id": "s17", "symbol": "htBleed",   "description": "Bleed enthalpy",                   "units": "-",       "resolution": 1 },
+    { "id": "s18", "symbol": "Nf_dmd",    "description": "Demanded fan speed",               "units": "rpm" },
+    { "id": "s19", "symbol": "PCNfR_dmd", "description": "Demanded corrected fan speed",     "units": "rpm" },
+    { "id": "s20", "symbol": "W31",       "description": "HPT coolant bleed",                "units": "lbm/s",   "resolution": 0.01 },
+    { "id": "s21", "symbol": "W32",       "description": "LPT coolant bleed",                "units": "lbm/s",   "resolution": 0.0001 }
+  ],
+  "components": [
+    {
+      "id": "Fan", "name": "Fan", "label": "Fan",
+      "sensors": [
+        { "sensor": "s8",  "weight": 1.0, "rationale": "Physical fan speed is the fan's own shaft speed." },
+        { "sensor": "s13", "weight": 1.0, "rationale": "Corrected fan speed is the fan speed normalised to inlet conditions." },
+        { "sensor": "s15", "weight": 0.5, "rationale": "Bypass ratio depends on how much air the fan drives round the core." },
+        { "sensor": "s6",  "weight": 0.5, "rationale": "Bypass-duct pressure is raised by the fan." }
+      ]
+    },
+    {
+      "id": "Lpc", "name": "LPC", "label": "Low-pressure compressor",
+      "sensors": [
+        { "sensor": "s2",  "weight": 1.0, "rationale": "T24 is measured at the LPC outlet; it rises as compression efficiency falls." },
+        { "sensor": "s8",  "weight": 0.5, "rationale": "The LPC shares the low-pressure shaft with the fan." }
+      ]
+    },
+    {
+      "id": "Hpc", "name": "HPC", "label": "High-pressure compressor",
+      "sensors": [
+        { "sensor": "s3",  "weight": 1.0, "rationale": "T30 is measured at the HPC outlet." },
+        { "sensor": "s7",  "weight": 1.0, "rationale": "P30 is the total pressure the HPC delivers." },
+        { "sensor": "s11", "weight": 1.0, "rationale": "Ps30 is the static pressure at the HPC outlet." },
+        { "sensor": "s14", "weight": 1.0, "rationale": "Corrected core speed is the speed axis of the compressor map." },
+        { "sensor": "s9",  "weight": 0.5, "rationale": "The HPC turns with the core shaft." },
+        { "sensor": "s17", "weight": 0.5, "rationale": "Bleed air is taken off the compressor." }
+      ]
+    },
+    {
+      "id": "Combustor", "name": "Combustor", "label": "Combustor",
+      "sensors": [
+        { "sensor": "s12", "weight": 1.0, "rationale": "phi is fuel flow relative to Ps30: the burner's fuel demand." },
+        { "sensor": "s7",  "weight": 0.5, "rationale": "P30 is the combustor inlet pressure." },
+        { "sensor": "s11", "weight": 0.5, "rationale": "Ps30 is the static pressure at the combustor inlet." }
+      ]
+    },
+    {
+      "id": "Hpt", "name": "HPT", "label": "High-pressure turbine",
+      "sensors": [
+        { "sensor": "s9",  "weight": 1.0, "rationale": "Physical core speed: the HPT drives the core shaft." },
+        { "sensor": "s20", "weight": 1.0, "rationale": "W31 is the HPT coolant bleed flow." },
+        { "sensor": "s14", "weight": 0.5, "rationale": "Corrected core speed also reflects the HPT's work on the core shaft." }
+      ]
+    },
+    {
+      "id": "Lpt", "name": "LPT", "label": "Low-pressure turbine",
+      "sensors": [
+        { "sensor": "s4",  "weight": 1.0, "rationale": "T50 is measured at the LPT outlet." },
+        { "sensor": "s21", "weight": 1.0, "rationale": "W32 is the LPT coolant bleed flow." },
+        { "sensor": "s8",  "weight": 0.5, "rationale": "The LPT drives the fan shaft." }
+      ]
+    },
+    {
+      "id": "Nozzle", "name": "Nozzle/Bypass", "label": "Exhaust nozzle and bypass duct",
+      "sensors": [
+        { "sensor": "s10", "weight": 1.0, "rationale": "epr is P50/P2: the pressure entering the nozzle over the inlet pressure." },
+        { "sensor": "s15", "weight": 1.0, "rationale": "Bypass ratio is the split between bypass-duct and core flow." },
+        { "sensor": "s6",  "weight": 1.0, "rationale": "P15 is measured in the bypass duct." },
+        { "sensor": "s4",  "weight": 0.5, "rationale": "T50 is the exhaust temperature entering the nozzle." }
+      ]
+    }
+  ]
+}

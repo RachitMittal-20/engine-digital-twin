@@ -23,4 +23,10 @@
     <None Include="$(MlArtifactsDir)feature_spec.json" Link="artifacts\feature_spec.json"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- Data files owned by the server (step 3+): the indicative component-to-sensor map (ADR-0011).
+         Copied to <output>/Data/, where Config/ComponentMapLoader.cs looks for it, and into the published exe folder. -->
+    <Content Update="Data\components.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
