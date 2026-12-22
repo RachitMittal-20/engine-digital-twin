@@ -103,7 +103,7 @@ public sealed class HealthScorer
 
             var drift = weighted / weights;
             var score = ComponentScore(drift);
-            result[i] = new ComponentHealth(component.Id, component.Name, score, Options.StatusFor(score), drift, drifts);
+            result[i] = new ComponentHealth(component.Id, component.Name, component.Role, score, Options.StatusFor(score), drift, drifts);
         }
         return result;
     }
@@ -163,11 +163,31 @@ public sealed record EngineAssessment(
     double RulScore,
     double AnomalyPenalty,
     IReadOnlyList<ComponentHealth> Components,
-    IReadOnlyList<AnomalyEvent> ActiveAnomalies);
+    IReadOnlyList<AnomalyEvent> ActiveAnomalies)
+{
+    /// <summary>
+    /// The lowest-scoring component that can be a root cause (ADR-0015); ties go to the earlier component in gas-path
+    /// order. Derived components are never returned, whatever their score. Null only if no component is a candidate.
+    /// </summary>
+    public ComponentHealth? WorstRootCause => Components
+        .Where(c => c.Role == ComponentRole.RootCauseCandidate)
+        .OrderBy(c => c.Score).ThenBy(c => c.Component)
+        .FirstOrDefault();
+
+    /// <summary>
+    /// Derived components that are not Healthy, worst first: reported as "affected (derived)" next to the root cause.
+    /// Their scores are unchanged; only their role differs.
+    /// </summary>
+    public IReadOnlyList<ComponentHealth> AffectedDerived => Components
+        .Where(c => c.Role == ComponentRole.Derived && c.Status != HealthStatus.Healthy)
+        .OrderBy(c => c.Score).ThenBy(c => c.Component)
+        .ToArray();
+}
 
 /// <summary>Indicative health of one component (ADR-0011, ADR-0013).</summary>
 /// <param name="Component">Which component.</param>
 /// <param name="Name">Short display name, "HPC".</param>
+/// <param name="Role">RootCauseCandidate (Fan, HPC) or Derived (the rest): lets the UI draw them differently (ADR-0015).</param>
 /// <param name="Score">0–100.</param>
 /// <param name="Status">Band of <paramref name="Score"/>.</param>
 /// <param name="Drift">Weighted mean |z| of the component's sensors, in baseline standard deviations.</param>
@@ -175,6 +195,7 @@ public sealed record EngineAssessment(
 public sealed record ComponentHealth(
     EngineComponent Component,
     string Name,
+    ComponentRole Role,
     double Score,
     HealthStatus Status,
     double Drift,

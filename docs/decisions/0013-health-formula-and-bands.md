@@ -2,6 +2,7 @@
 
 - **Date:** 2026-12-22
 - **Status:** Accepted
+- **Note (ADR-0015):** "worst component" now means worst root-cause component (Fan or HPC), and the planner margin is 30, so "service at RUL − 20" below reads "RUL − 30". The formulas and bands are unchanged.
 
 ## Context
 The dashboard needs one 0–100 health number and a status band (Healthy, Watch, Critical) per engine, and one per component for the 3D glow.

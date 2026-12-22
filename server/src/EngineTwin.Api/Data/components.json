@@ -1,5 +1,5 @@
 {
-  "about": "Component-to-sensor map for the engine twin. INDICATIVE HEURISTIC, not a physical model: see docs/decisions/0011-component-sensor-map-heuristic.md. Sensor symbols, descriptions and units: Saxena et al. (PHM08), Table 2. Resolution = smallest recording step in train_FD003.txt; used as the baseline std floor (ADR-0012). Loaded by EngineTwin.Api.Config.ComponentMapLoader, validated by EngineTwin.Core.Health.ComponentMap.Create.",
+  "about": "Component-to-sensor map for the engine twin. INDICATIVE HEURISTIC, not a physical model: see docs/decisions/0011-component-sensor-map-heuristic.md. Sensor symbols, descriptions and units: Saxena et al. (PHM08), Table 2. Resolution = smallest recording step in train_FD003.txt; used as the baseline std floor (ADR-0012). Loaded by EngineTwin.Api.Config.ComponentMapLoader, validated by EngineTwin.Core.Health.ComponentMap.Create. degradableInSimulation = true only for Fan and HPC, the two FD003 fault modes (data/raw/readme.txt); the other parts are Derived and never named as the root cause (ADR-0015).",
   "disclaimer": "Indicative only: component health is inferred from where each sensor sits in the gas path. It is a heuristic, not a physical model of the engine.",
   "sensors": [
     { "id": "s1",  "symbol": "T2",        "description": "Total temperature at fan inlet",   "units": "°R" },
@@ -27,6 +27,7 @@
   "components": [
     {
       "id": "Fan", "name": "Fan", "label": "Fan",
+      "degradableInSimulation": true,
       "sensors": [
         { "sensor": "s8",  "weight": 1.0, "rationale": "Physical fan speed is the fan's own shaft speed." },
         { "sensor": "s13", "weight": 1.0, "rationale": "Corrected fan speed is the fan speed normalised to inlet conditions." },
@@ -36,6 +37,7 @@
     },
     {
       "id": "Lpc", "name": "LPC", "label": "Low-pressure compressor",
+      "degradableInSimulation": false,
       "sensors": [
         { "sensor": "s2",  "weight": 1.0, "rationale": "T24 is measured at the LPC outlet; it rises as compression efficiency falls." },
         { "sensor": "s8",  "weight": 0.5, "rationale": "The LPC shares the low-pressure shaft with the fan." }
@@ -43,6 +45,7 @@
     },
     {
       "id": "Hpc", "name": "HPC", "label": "High-pressure compressor",
+      "degradableInSimulation": true,
       "sensors": [
         { "sensor": "s3",  "weight": 1.0, "rationale": "T30 is measured at the HPC outlet." },
         { "sensor": "s7",  "weight": 1.0, "rationale": "P30 is the total pressure the HPC delivers." },
@@ -54,6 +57,7 @@
     },
     {
       "id": "Combustor", "name": "Combustor", "label": "Combustor",
+      "degradableInSimulation": false,
       "sensors": [
         { "sensor": "s12", "weight": 1.0, "rationale": "phi is fuel flow relative to Ps30: the burner's fuel demand." },
         { "sensor": "s7",  "weight": 0.5, "rationale": "P30 is the combustor inlet pressure." },
@@ -62,6 +66,7 @@
     },
     {
       "id": "Hpt", "name": "HPT", "label": "High-pressure turbine",
+      "degradableInSimulation": false,
       "sensors": [
         { "sensor": "s9",  "weight": 1.0, "rationale": "Physical core speed: the HPT drives the core shaft." },
         { "sensor": "s20", "weight": 1.0, "rationale": "W31 is the HPT coolant bleed flow." },
@@ -70,6 +75,7 @@
     },
     {
       "id": "Lpt", "name": "LPT", "label": "Low-pressure turbine",
+      "degradableInSimulation": false,
       "sensors": [
         { "sensor": "s4",  "weight": 1.0, "rationale": "T50 is measured at the LPT outlet." },
         { "sensor": "s21", "weight": 1.0, "rationale": "W32 is the LPT coolant bleed flow." },
@@ -78,6 +84,7 @@
     },
     {
       "id": "Nozzle", "name": "Nozzle/Bypass", "label": "Exhaust nozzle and bypass duct",
+      "degradableInSimulation": false,
       "sensors": [
         { "sensor": "s10", "weight": 1.0, "rationale": "epr is P50/P2: the pressure entering the nozzle over the inlet pressure." },
         { "sensor": "s15", "weight": 1.0, "rationale": "Bypass ratio is the split between bypass-duct and core flow." },

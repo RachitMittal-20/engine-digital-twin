@@ -21,7 +21,7 @@ public sealed class MaintenancePlannerTests
         var parts = Enum.GetValues<EngineComponent>().Select(c =>
         {
             var s = overrides.GetValueOrDefault(c, 100.0);
-            return new ComponentHealth(c, Name(c), s, Bands.StatusFor(s), 0.0, []);
+            return new ComponentHealth(c, Name(c), RoleOf(c), s, Bands.StatusFor(s), 0.0, []);
         }).ToArray();
         var active = Enumerable.Range(0, anomalies)
             .Select(i => new AnomalyEvent(unit, $"s{i + 2}", $"X{i}", EngineComponent.Hpc, [EngineComponent.Hpc], cycle, cycle - 2, 4.0))
@@ -29,6 +29,10 @@ public sealed class MaintenancePlannerTests
         var health = score ?? 100.0 * Math.Clamp(rul, 0, 125) / 125;
         return new EngineAssessment(unit, cycle, rul, rul >= 125, health, Bands.StatusFor(health), health, 0, parts, active);
     }
+
+    // Fan and HPC are the two FD003 fault modes; the rest are derived (ADR-0015).
+    private static ComponentRole RoleOf(EngineComponent c) =>
+        c is EngineComponent.Fan or EngineComponent.Hpc ? ComponentRole.RootCauseCandidate : ComponentRole.Derived;
 
     private static string Name(EngineComponent c) => c switch
     {
@@ -45,8 +49,8 @@ public sealed class MaintenancePlannerTests
     [Fact]
     public void Service_is_planned_at_rul_minus_margin_and_converted_to_a_date()
     {
-        // RUL 34.7, margin 20: floor(14.7) = 14 cycles; 14 / 6 per day = 2.333 days.
-        var r = Assert.Single(Planner.Plan([Assessment(5, 34.7, cycle: 100, components: (EngineComponent.Hpc, 55))], Now));
+        // RUL 44.7, margin 30: floor(14.7) = 14 cycles; 14 / 6 per day = 2.333 days.
+        var r = Assert.Single(Planner.Plan([Assessment(5, 44.7, cycle: 100, components: (EngineComponent.Hpc, 55))], Now));
 
         Assert.Equal(1, r.Rank);
         Assert.Equal(5, r.Unit);
@@ -55,14 +59,15 @@ public sealed class MaintenancePlannerTests
         Assert.Equal(114, r.ServiceCycle);
         Assert.Equal(14.0 / 6.0, r.DaysUntilService, 1e-12);
         Assert.Equal(Now + TimeSpan.FromDays(14.0 / 6.0), r.ServiceDate);
-        // 2.33 days alone would be Medium, but health 100 * 34.7 / 125 = 27.8 is Critical, which raises it to High.
+        // 2.33 days alone would be Medium, but health 100 * 44.7 / 125 = 35.8 is Critical, which raises it to High.
         Assert.Equal(HealthStatus.Critical, r.Status);
         Assert.Equal(ServicePriority.High, r.Priority);
-        Assert.Equal("HPC drift + RUL 34", r.Reason);
+        Assert.Equal("HPC drift + RUL 44", r.Reason);
     }
 
     [Theory]
-    [InlineData(20.0)]   // exactly the margin
+    [InlineData(30.0)]   // exactly the margin
+    [InlineData(20.0)]   // the old default margin: now inside the new one
     [InlineData(7.5)]
     [InlineData(0.0)]
     public void Rul_within_the_margin_means_service_now(double rul)
@@ -137,14 +142,14 @@ public sealed class MaintenancePlannerTests
     {
         EngineAssessment[] fleet =
         [
-            Assessment(10, 125),                       // Low: 105 cycles
-            Assessment(11, 60, score: 30),             // Critical, 40 cycles: Medium by time, raised to High
-            Assessment(12, 30),                        // High: 10 cycles = 1.7 days
-            Assessment(13, 15, score: 12),             // Immediate, health 12
-            Assessment(14, 18, score: 14.4),           // Immediate, health 14.4
-            Assessment(15, 15, score: 12),             // Immediate, same health as 13: engine id breaks the tie
-            Assessment(16, 75),                        // Low: 55 cycles = 9.2 days (health 60 = Watch, not raised)
-            Assessment(17, 55),                        // 35 cycles = 5.8 days -> Medium (health 44 = Watch)
+            Assessment(10, 125),                       // Low: 95 cycles
+            Assessment(11, 70, score: 30),             // Critical, 40 cycles: Medium by time, raised to High
+            Assessment(12, 40),                        // High: 10 cycles = 1.7 days
+            Assessment(13, 25, score: 12),             // Immediate (RUL inside the margin of 30), health 12
+            Assessment(14, 28, score: 14.4),           // Immediate, health 14.4
+            Assessment(15, 25, score: 12),             // Immediate, same health as 13: engine id breaks the tie
+            Assessment(16, 85),                        // Low: 55 cycles = 9.2 days (health 68 = Watch, not raised)
+            Assessment(17, 65),                        // 35 cycles = 5.8 days -> Medium (health 52 = Watch)
         ];
 
         var plan = Planner.Plan(fleet, Now);
@@ -170,6 +175,41 @@ public sealed class MaintenancePlannerTests
     }
 
     [Fact]
+    public void Reason_never_names_a_derived_component_even_when_it_scores_worst()
+    {
+        // Combustor 5 is the lowest score, but it is derived: the reason names the root-cause candidates instead.
+        var a = Assessment(1, 40, components: [(EngineComponent.Combustor, 5), (EngineComponent.Hpc, 30), (EngineComponent.Fan, 50)]);
+
+        Assert.Equal("HPC drift + Fan drift + RUL 40", Planner.Reason(a));
+    }
+
+    [Fact]
+    public void Derived_only_drift_leaves_the_reason_at_rul_and_lists_the_part_as_affected()
+    {
+        var a = Assessment(1, 80, components: [(EngineComponent.Combustor, 20), (EngineComponent.Nozzle, 60)]);
+        var r = Assert.Single(Planner.Plan([a], Now));
+
+        Assert.Equal("RUL 80", r.Reason);
+        Assert.Equal(["Combustor", "Nozzle/Bypass"], r.AffectedDerived); // worst first; scores are kept as they are
+        Assert.Equal(20, a.Components.Single(c => c.Component == EngineComponent.Combustor).Score);
+    }
+
+    [Fact]
+    public void Worst_root_cause_skips_lower_scoring_derived_components()
+    {
+        var a = Assessment(1, 60, components: [(EngineComponent.Combustor, 0), (EngineComponent.Hpc, 35), (EngineComponent.Fan, 80)]);
+
+        Assert.Equal(EngineComponent.Hpc, a.WorstRootCause!.Component);
+        Assert.Equal(ComponentRole.RootCauseCandidate, a.WorstRootCause.Role);
+        Assert.Equal(EngineComponent.Combustor, a.Components.MinBy(c => c.Score)!.Component); // still the lowest overall
+        Assert.Equal(["Combustor"], a.AffectedDerived.Select(c => c.Name));
+    }
+
+    [Fact]
+    public void A_healthy_fleet_has_no_derived_parts_to_report() =>
+        Assert.Empty(Assert.Single(Planner.Plan([Assessment(1, 125)], Now)).AffectedDerived);
+
+    [Fact]
     public void Empty_fleet_gives_an_empty_schedule() => Assert.Empty(Planner.Plan([], Now));
 
     [Fact]
@@ -178,9 +218,9 @@ public sealed class MaintenancePlannerTests
 
     [Theory]
     [InlineData(-1, 6.0, 2.0, 7.0)]
-    [InlineData(20, 0.0, 2.0, 7.0)]
-    [InlineData(20, 6.0, 8.0, 7.0)]
-    [InlineData(20, 6.0, -1.0, 7.0)]
+    [InlineData(30, 0.0, 2.0, 7.0)]
+    [InlineData(30, 6.0, 8.0, 7.0)]
+    [InlineData(30, 6.0, -1.0, 7.0)]
     public void Invalid_options_are_rejected(int margin, double rate, double high, double medium) =>
         Assert.Throws<ArgumentException>(() => new MaintenancePlanner(new PlannerOptions
         {
@@ -188,9 +228,9 @@ public sealed class MaintenancePlannerTests
         }));
 
     [Fact]
-    public void Defaults_are_margin_20_and_6_cycles_per_day()
+    public void Defaults_are_margin_30_and_6_cycles_per_day()
     {
-        Assert.Equal(20, Planner.Options.SafetyMarginCycles);
+        Assert.Equal(30, Planner.Options.SafetyMarginCycles);
         Assert.Equal(6.0, Planner.Options.CyclesPerDay);
     }
 }

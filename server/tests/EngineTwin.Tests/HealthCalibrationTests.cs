@@ -34,7 +34,8 @@ public sealed class HealthCalibrationTests
 
     private sealed record CycleResult(int Cycle, int TrueRul, IReadOnlyList<ComponentHealth> Components)
     {
-        public ComponentHealth Worst => Components.MinBy(c => c.Score)!;
+        // "Worst" ignores derived components (ADR-0015): only Fan and HPC can be named as the cause.
+        public ComponentHealth Worst => Components.Where(c => c.Role == ComponentRole.RootCauseCandidate).MinBy(c => c.Score)!;
     }
 
     private sealed record EngineResult(int Unit, BaselineProfile Baseline, IReadOnlyList<CycleResult> Cycles, IReadOnlyList<(AnomalyEvent Event, int TrueRul)> Events);
@@ -161,7 +162,7 @@ public sealed class HealthCalibrationTests
         sb.AppendLine();
 
         // Component drift by true-RUL bucket.
-        sb.AppendLine("| True RUL | Cycles | Median worst-component score | Worst component Healthy / Watch / Critical | " +
+        sb.AppendLine("| True RUL | Cycles | Median worst root-cause score (Fan, HPC) | Worst root cause Healthy / Watch / Critical | " +
                       string.Join(" | ", map.Components.Select(c => $"{c.Name} median")) + " |");
         sb.AppendLine("|---|---|---|---|" + string.Concat(Enumerable.Repeat("---|", map.Components.Count)));
         foreach (var b in Buckets)
@@ -188,10 +189,14 @@ public sealed class HealthCalibrationTests
             .Select(g => $"{map.Component(g.Key).Name} {g.Count()}");
         sb.AppendLine(Inv, $"| All events by primary component ({total}) | {string.Join(", ", byComponent)} |");
 
-        // Which component looks worst at each engine's last cycle (FD003 has two fault modes: HPC and fan).
+        // Which part looks worst at each engine's last cycle. FD003 has two fault modes (HPC and fan), so the
+        // root-cause row can only ever name those two; the second row ignores roles, to show what ADR-0015 changed.
         var worstAtEnd = results.Where(r => r.Cycles.Count > 0).GroupBy(r => r.Cycles[^1].Worst.Name)
             .OrderByDescending(g => g.Count()).Select(g => $"{g.Key} {g.Count()}");
-        sb.AppendLine(Inv, $"| Worst component at each engine's last cycle | {string.Join(", ", worstAtEnd)} |");
+        sb.AppendLine(Inv, $"| Worst root-cause component at each engine's last cycle | {string.Join(", ", worstAtEnd)} |");
+        var worstAnyAtEnd = results.Where(r => r.Cycles.Count > 0).GroupBy(r => r.Cycles[^1].Components.MinBy(c => c.Score)!.Name)
+            .OrderByDescending(g => g.Count()).Select(g => $"{g.Key} {g.Count()}");
+        sb.AppendLine(Inv, $"| Lowest-scoring component at each engine's last cycle, derived parts included (ADR-0011 view) | {string.Join(", ", worstAnyAtEnd)} |");
         sb.AppendLine();
         return sb.ToString();
     }

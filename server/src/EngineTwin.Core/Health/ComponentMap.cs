@@ -110,7 +110,7 @@ public sealed class ComponentMap
                 links[link.Sensor].Add((component.Id, link.Weight));
             }
 
-            components.Add(component.Id, new ComponentInfo(component.Id, component.Name, component.Label, resolvedLinks));
+            components.Add(component.Id, new ComponentInfo(component.Id, component.Name, component.Label, component.DegradableInSimulation, resolvedLinks));
         }
 
         foreach (var id in Enum.GetValues<EngineComponent>())
@@ -167,8 +167,18 @@ public sealed record MappedSensor(
     EngineComponent PrimaryComponent,
     IReadOnlyList<EngineComponent> Components);
 
-/// <summary>A component with its weighted sensor links, as used by HealthScorer.</summary>
-public sealed record ComponentInfo(EngineComponent Id, string Name, string Label, IReadOnlyList<ComponentSensorLink> Sensors);
+/// <summary>A component with its role and weighted sensor links, as used by HealthScorer.</summary>
+/// <param name="Id">Which component.</param>
+/// <param name="Name">Short display name, "HPC".</param>
+/// <param name="Label">Long display name, "High-pressure compressor".</param>
+/// <param name="DegradableInSimulation">From components.json: can an FD003 fault mode degrade this part directly (ADR-0015)?</param>
+/// <param name="Sensors">Weighted links to the sensors that indicate this component.</param>
+public sealed record ComponentInfo(
+    EngineComponent Id, string Name, string Label, bool DegradableInSimulation, IReadOnlyList<ComponentSensorLink> Sensors)
+{
+    /// <summary>RootCauseCandidate when degradable in the simulation, otherwise Derived.</summary>
+    public ComponentRole Role => DegradableInSimulation ? ComponentRole.RootCauseCandidate : ComponentRole.Derived;
+}
 
 /// <summary>One weighted link from a component to a sensor.</summary>
 public sealed record ComponentSensorLink(string Sensor, string Symbol, double Weight, string Rationale);

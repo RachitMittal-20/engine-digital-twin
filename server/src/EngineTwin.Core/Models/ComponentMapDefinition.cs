@@ -53,6 +53,13 @@ public sealed record ComponentDefinition
     /// <summary>"label": long display name, e.g. "High-pressure compressor".</summary>
     public required string Label { get; init; }
 
+    /// <summary>
+    /// "degradableInSimulation": true when a C-MAPSS FD003 fault mode can degrade this part directly (Fan and HPC,
+    /// per data/raw/readme.txt). Required on every component, so the choice is always explicit (ADR-0015).
+    /// Decides the <see cref="ComponentRole"/>.
+    /// </summary>
+    public required bool DegradableInSimulation { get; init; }
+
     /// <summary>"sensors": weighted links to sensors. At least one.</summary>
     public required IReadOnlyList<SensorLinkDefinition> Sensors { get; init; }
 }

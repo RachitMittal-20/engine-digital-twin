@@ -20,7 +20,7 @@ public enum ServicePriority
 }
 
 /// <summary>
-/// Builds a ranked service schedule from the fleet's health assessments (ADR-0014).
+/// Builds a ranked service schedule from the fleet's health assessments (ADR-0014, margin default 30 per ADR-0015).
 ///
 /// Per engine:
 ///   cycles until service = floor(max(0, RUL - SafetyMarginCycles))
@@ -82,7 +82,8 @@ public sealed class MaintenancePlanner
             PriorityFor(cyclesUntil, days, a.Status),
             a.Status,
             a.Score,
-            Reason(a));
+            Reason(a),
+            a.AffectedDerived.Select(c => c.Name).ToArray());
     }
 
     /// <summary>Priority rule (see the class summary). Public so the tests can pin each boundary.</summary>
@@ -99,14 +100,16 @@ public sealed class MaintenancePlanner
 
     /// <summary>
     /// Short reason, e.g. "HPC drift + RUL 34" or "HPC drift + Fan drift + 2 sensor anomalies + RUL 12":
-    /// the worst non-Healthy components (up to MaxReasonComponents), the active anomaly count if any, then the RUL.
+    /// the worst non-Healthy ROOT-CAUSE components (up to MaxReasonComponents), the active anomaly count if any, then
+    /// the RUL. Derived components (ADR-0015) are never named here; they are listed in
+    /// <see cref="ServiceRecommendation.AffectedDerived"/> instead.
     /// A RUL at the cap reads "RUL 125+" because the model cannot predict above the cap (ADR-0005).
     /// </summary>
     public string Reason(EngineAssessment a)
     {
         ArgumentNullException.ThrowIfNull(a);
         var parts = a.Components
-            .Where(c => c.Status != HealthStatus.Healthy)
+            .Where(c => c.Role == ComponentRole.RootCauseCandidate && c.Status != HealthStatus.Healthy)
             .OrderBy(c => c.Score)
             .ThenBy(c => c.Component)
             .Take(Options.MaxReasonComponents)
@@ -135,7 +138,8 @@ public sealed class MaintenancePlanner
 /// <param name="Priority">Urgency bucket.</param>
 /// <param name="Status">Engine health band.</param>
 /// <param name="Health">Engine health score 0–100.</param>
-/// <param name="Reason">Short text for the schedule table, e.g. "HPC drift + RUL 34".</param>
+/// <param name="Reason">Short text for the schedule table, e.g. "HPC drift + RUL 34". Names root-cause candidates only.</param>
+/// <param name="AffectedDerived">Names of non-Healthy derived components (e.g. "Combustor"), worst first: show as "affected (derived)".</param>
 public sealed record ServiceRecommendation(
     int Rank,
     int Unit,
@@ -148,4 +152,5 @@ public sealed record ServiceRecommendation(
     ServicePriority Priority,
     HealthStatus Status,
     double Health,
-    string Reason);
+    string Reason,
+    IReadOnlyList<string> AffectedDerived);

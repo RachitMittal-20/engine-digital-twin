@@ -25,6 +25,28 @@ public sealed class ComponentMapTests
     }
 
     [Fact]
+    public void Only_fan_and_hpc_are_root_cause_candidates_in_the_shipped_map()
+    {
+        // FD003 has two fault modes, HPC and fan degradation (data/raw/readme.txt); ADR-0015.
+        var map = HealthFixtures.RealMap;
+
+        Assert.Equal([EngineComponent.Fan, EngineComponent.Hpc],
+            map.Components.Where(c => c.Role == ComponentRole.RootCauseCandidate).Select(c => c.Id));
+        Assert.Equal([EngineComponent.Lpc, EngineComponent.Combustor, EngineComponent.Hpt, EngineComponent.Lpt, EngineComponent.Nozzle],
+            map.Components.Where(c => c.Role == ComponentRole.Derived).Select(c => c.Id));
+    }
+
+    [Fact]
+    public void Shipped_file_states_degradableInSimulation_on_every_component()
+    {
+        var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(ComponentMapLoader.ResolvePath(null)));
+        var components = json.RootElement.GetProperty("components").EnumerateArray().ToArray();
+
+        Assert.Equal(7, components.Length);
+        Assert.All(components, c => Assert.True(c.TryGetProperty("degradableInSimulation", out var v) && v.ValueKind is System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False));
+    }
+
+    [Fact]
     public void Shipped_catalogue_matches_the_cmapss_paper_symbols()
     {
         // Saxena et al. (PHM08), Table 2, in s1..s21 order.
@@ -135,7 +157,7 @@ public sealed class ComponentMapTests
             case "no-rationale":
                 Replace(EngineComponent.Fan, new ComponentDefinition
                 {
-                    Id = EngineComponent.Fan, Name = "Fan", Label = "Fan",
+                    Id = EngineComponent.Fan, Name = "Fan", Label = "Fan", DegradableInSimulation = true,
                     Sensors = [new SensorLinkDefinition { Sensor = "s2", Weight = 1.0, Rationale = " " }],
                 });
                 break;
@@ -176,6 +198,26 @@ public sealed class ComponentMapTests
         {
             var ex = Assert.Throws<InvalidDataException>(() => ComponentMapLoader.Load(path, Artifacts.Spec));
             Assert.Contains("is invalid", ex.Message, StringComparison.Ordinal);
+            Assert.Contains(path, ex.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(path)!, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Loader_rejects_a_component_without_degradableInSimulation()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory("enginetwin-map-").FullName, "components.json");
+        File.WriteAllText(path, """
+            { "disclaimer": "Indicative.", "sensors": [], "components": [
+              { "id": "Fan", "name": "Fan", "label": "Fan", "sensors": [ { "sensor": "s8", "weight": 1.0, "rationale": "x" } ] } ] }
+            """);
+        try
+        {
+            var ex = Assert.Throws<InvalidDataException>(() => ComponentMapLoader.LoadDefinition(path));
+            Assert.Contains("degradableInSimulation", ex.Message, StringComparison.OrdinalIgnoreCase);
             Assert.Contains(path, ex.Message, StringComparison.Ordinal);
         }
         finally

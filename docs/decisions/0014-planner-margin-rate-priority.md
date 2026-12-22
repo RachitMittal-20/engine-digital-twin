@@ -1,7 +1,7 @@
 # ADR-0014: Maintenance planner: 20-cycle safety margin, 6 cycles per day, priority then due-date ranking
 
 - **Date:** 2026-12-22
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0015 (in part: the default margin is now 30, not 20. The rate, the priority windows and the ranking stand)
 
 ## Context
 The JD asks for maintenance scheduling. From each engine's assessment (ADR-0013), the planner must produce a ranked schedule. Each line gives the engine, the recommended service cycle, the recommended date, a priority and a short reason such as "HPC drift + RUL 34".

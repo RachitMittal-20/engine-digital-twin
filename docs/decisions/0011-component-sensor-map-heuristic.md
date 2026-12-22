@@ -1,7 +1,7 @@
 # ADR-0011: Component-to-sensor map: an indicative heuristic in components.json
 
 - **Date:** 2026-12-22
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0015 (in part: the "mark Combustor and Nozzle as derived" revisit is done, for all five non-degradable parts. The map and the weights stand)
 
 ## Context
 The 3D twin colours seven engine parts by health: Fan, LPC, HPC, Combustor, HPT, LPT and Nozzle/Bypass. The troubleshooting trees (step 5) start from a component too. C-MAPSS gives 21 sensor channels per cycle. Table 2 of Saxena et al. (PHM08, cited in ADR-0002) gives each one's symbol and description, e.g. "T30, total temperature at HPC outlet". It says **where in the gas path** each sensor sits. It does **not** say which part's wear moves which sensor, and FD003 does not label which of its two fault modes (HPC or fan) each engine has.

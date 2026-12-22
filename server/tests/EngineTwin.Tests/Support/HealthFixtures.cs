@@ -62,12 +62,16 @@ public static class HealthFixtures
     public static SensorDefinition Sensor(string id, string symbol, double? resolution) =>
         new() { Id = id, Symbol = symbol, Description = $"{symbol} (test)", Units = "-", Resolution = resolution };
 
-    /// <summary>A component with weighted links and a non-empty rationale on each.</summary>
+    /// <summary>
+    /// A component with weighted links and a non-empty rationale on each. Like the shipped map (ADR-0015), only Fan
+    /// and Hpc are degradable in the simulation.
+    /// </summary>
     public static ComponentDefinition Component(EngineComponent id, string name, params (string Sensor, double Weight)[] links) => new()
     {
         Id = id,
         Name = name,
         Label = $"{name} (test)",
+        DegradableInSimulation = id is EngineComponent.Fan or EngineComponent.Hpc,
         Sensors = links.Select(l => new SensorLinkDefinition { Sensor = l.Sensor, Weight = l.Weight, Rationale = "test link" }).ToArray(),
     };
 

@@ -33,6 +33,7 @@ Measured by `HealthCalibrationTests` on macOS arm64, .NET SDK 10.0.405, with eve
 - Train engines run to failure, so true RUL at cycle c = last cycle − c.
 - Test engines stop early, so true RUL at cycle c = `RUL_FD003.txt`[unit] + last cycle − c.
 - Only cycles after the 20-cycle baseline are scored and counted.
+- **"Worst" means worst root-cause component since ADR-0015.** Only Fan and HPC (the two FD003 fault modes) can be named. The per-component medians are unchanged: derived parts keep their scores. The last-cycle tables also show the older view with derived parts included. Re-measured 2026-12-22 after ADR-0015; the anomaly, rule-variant and per-component numbers are identical to the first step 3 run.
 
 The defaults were chosen by looking at **train** only; the **test** tables are the held-out check. "True RUL > 125" is used as a proxy for "still healthy", but degradation onset is not labelled in C-MAPSS, so some of those cycles may already be degrading: the alarm counts there are an upper bound on false alarms. The planner table runs the shipped ONNX model through the C# `FeatureBuilder` and `OnnxRulPredictor`.
 
@@ -44,13 +45,13 @@ dotnet test --solution server/EngineTwin.sln -c Release --output Detailed --show
 
 #### train_FD003 (100 engines, run to failure)
 
-| True RUL | Cycles | Median worst-component score | Worst component Healthy / Watch / Critical | Fan median | LPC median | HPC median | Combustor median | HPT median | LPT median | Nozzle/Bypass median |
+| True RUL | Cycles | Median worst root-cause score (Fan, HPC) | Worst root cause Healthy / Watch / Critical | Fan median | LPC median | HPC median | Combustor median | HPT median | LPT median | Nozzle/Bypass median |
 |---|---|---|---|---|---|---|---|---|---|---|
-| RUL > 125 | 10121 | 100.0 | 89.5% / 7.0% / 3.5% | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 |
-| RUL 88-125 | 3799 | 86.5 | 64.6% / 13.3% / 22.1% | 100.0 | 100.0 | 97.7 | 90.9 | 99.0 | 100.0 | 100.0 |
-| RUL 50-87 | 3800 | 50.3 | 34.2% / 20.7% / 45.1% | 85.1 | 89.8 | 73.3 | 59.3 | 72.6 | 85.3 | 100.0 |
-| RUL 11-49 | 3900 | 0.0 | 2.5% / 15.9% / 81.6% | 49.6 | 56.6 | 12.1 | 2.5 | 12.6 | 44.1 | 86.5 |
-| RUL 0-10 | 1100 | 0.0 | 0.0% / 0.0% / 100.0% | 11.0 | 17.0 | 0.0 | 0.0 | 0.0 | 0.0 | 65.8 |
+| RUL > 125 | 10121 | 100.0 | 97.6% / 2.4% / 0.1% | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 |
+| RUL 88-125 | 3799 | 96.6 | 81.9% / 13.7% / 4.3% | 100.0 | 100.0 | 97.7 | 90.9 | 99.0 | 100.0 | 100.0 |
+| RUL 50-87 | 3800 | 71.1 | 51.4% / 24.2% / 24.4% | 85.1 | 89.8 | 73.3 | 59.3 | 72.6 | 85.3 | 100.0 |
+| RUL 11-49 | 3900 | 10.8 | 8.6% / 24.2% / 67.2% | 49.6 | 56.6 | 12.1 | 2.5 | 12.6 | 44.1 | 86.5 |
+| RUL 0-10 | 1100 | 0.0 | 0.0% / 3.5% / 96.5% | 11.0 | 17.0 | 0.0 | 0.0 | 0.0 | 0.0 | 65.8 |
 
 | Anomaly rule (defaults: abs(z) >= 3 for 3 cycles, clear after 3) | Value |
 |---|---|
@@ -60,7 +61,8 @@ dotnet test --solution server/EngineTwin.sln -c Release --output Detailed --show
 | Engines never flagged | 0 of 100 |
 | True RUL at each engine's first event: p10 / median / p90 | 50 / 94.5 / 178 |
 | All events by primary component (1812) | HPC 625, LPT 278, HPT 249, Fan 239, Combustor 151, Nozzle/Bypass 142, LPC 128 |
-| Worst component at each engine's last cycle | Fan 53, HPC 24, Combustor 18, LPC 3, HPT 1, LPT 1 |
+| Worst root-cause component at each engine's last cycle | Fan 67, HPC 33 |
+| Lowest-scoring component at each engine's last cycle, derived parts included (the ADR-0011 view) | Fan 53, HPC 24, Combustor 18, LPC 3, HPT 1, LPT 1 |
 
 | Rule variant (abs(z) >= 3) | Events while true RUL > 125 | Engines flagged while RUL > 125 | Engines never flagged | First-event true RUL p10 / median / p90 |
 |---|---|---|---|---|
@@ -73,12 +75,12 @@ Baseline std below resolution (floor applied): s6 P15 (resolution 0.01): floored
 
 #### test_FD003 (100 engines, stop before failure)
 
-| True RUL | Cycles | Median worst-component score | Worst component Healthy / Watch / Critical | Fan median | LPC median | HPC median | Combustor median | HPT median | LPT median | Nozzle/Bypass median |
+| True RUL | Cycles | Median worst root-cause score (Fan, HPC) | Worst root cause Healthy / Watch / Critical | Fan median | LPC median | HPC median | Combustor median | HPT median | LPT median | Nozzle/Bypass median |
 |---|---|---|---|---|---|---|---|---|---|---|
-| RUL > 125 | 9410 | 100.0 | 91.5% / 6.1% / 2.5% | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 |
-| RUL 88-125 | 2719 | 88.2 | 65.8% / 15.4% / 18.7% | 100.0 | 100.0 | 98.5 | 92.6 | 100.0 | 100.0 | 100.0 |
-| RUL 50-87 | 1717 | 45.6 | 32.2% / 20.4% / 47.4% | 87.4 | 91.4 | 73.1 | 55.6 | 75.8 | 87.4 | 100.0 |
-| RUL 11-49 | 732 | 0.0 | 3.3% / 13.7% / 83.1% | 43.7 | 60.4 | 0.0 | 0.0 | 0.6 | 51.1 | 84.0 |
+| RUL > 125 | 9410 | 100.0 | 98.1% / 1.8% / 0.1% | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 |
+| RUL 88-125 | 2719 | 97.1 | 81.1% / 14.0% / 4.9% | 100.0 | 100.0 | 98.5 | 92.6 | 100.0 | 100.0 | 100.0 |
+| RUL 50-87 | 1717 | 71.0 | 51.0% / 22.0% / 27.0% | 87.4 | 91.4 | 73.1 | 55.6 | 75.8 | 87.4 | 100.0 |
+| RUL 11-49 | 732 | 0.0 | 12.4% / 13.3% / 74.3% | 43.7 | 60.4 | 0.0 | 0.0 | 0.6 | 51.1 | 84.0 |
 | RUL 0-10 | 18 | 0.0 | 0.0% / 0.0% / 100.0% | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 57.6 |
 
 | Anomaly rule (defaults: abs(z) >= 3 for 3 cycles, clear after 3) | Value |
@@ -89,7 +91,8 @@ Baseline std below resolution (floor applied): s6 P15 (resolution 0.01): floored
 | Engines never flagged | 34 of 100 |
 | True RUL at each engine's first event: p10 / median / p90 | 72 / 113.5 / 185 |
 | All events by primary component (621) | HPC 231, HPT 102, Fan 90, Combustor 73, LPT 71, Nozzle/Bypass 42, LPC 12 |
-| Worst component at each engine's last cycle | Combustor 47, Fan 23, HPT 12, HPC 11, LPT 5, LPC 2 |
+| Worst root-cause component at each engine's last cycle | Fan 53, HPC 47 |
+| Lowest-scoring component at each engine's last cycle, derived parts included (the ADR-0011 view) | Combustor 47, Fan 23, HPT 12, HPC 11, LPT 5, LPC 2 |
 
 | Rule variant (abs(z) >= 3) | Events while true RUL > 125 | Engines flagged while RUL > 125 | Engines never flagged | First-event true RUL p10 / median / p90 |
 |---|---|---|---|---|
@@ -100,10 +103,12 @@ Baseline std below resolution (floor applied): s6 P15 (resolution 0.01): floored
 
 #### Planner safety margin vs model error, test_FD003 (shipped ONNX model, clamped predictions)
 
-A planned service is LATE when predicted RUL - margin > true RUL, i.e. the engine would fail first.
+A planned service is LATE when predicted RUL - margin > true RUL, i.e. the engine would fail first. The default margin is **30 cycles** since ADR-0015 (it was 20 in ADR-0014). Both columns were measured again on 2026-12-22 and match the first run.
 
 | Rows | Count | Late at margin 0 | 10 | 16 | 20 | 30 |
 |---|---|---|---|---|---|---|
 | Last cycle of each engine (as in metrics.json) | 100 | 61.0% | 23.0% | 17.0% | 10.0% | 6.0% |
 | All cycles with true RUL <= 60 (where planning matters) | 1140 | 63.2% | 20.4% | 12.7% | 10.3% | 6.0% |
 | All cycles with true RUL <= 125 | 5209 | 59.6% | 28.5% | 17.9% | 13.5% | 5.6% |
+
+**Late-service rate at the 30-cycle default, stated plainly.** Raising the margin from 20 to 30 cut late plans from 10.0% to 6.0% of engines at their last cycle (10 of 100 to 6 of 100), from 10.3% to 6.0% of cycles with true RUL <= 60, and from 13.5% to 5.6% of cycles with true RUL <= 125. **Late plans are not gone.** At margin 30, about 6 in 100 test engines would still be serviced after they fail, if the schedule were followed exactly. That is the cost of a point estimate with no prediction interval (test RMSE 15.63, mean error +2.07: `ml/artifacts/metrics.json`). It is acceptable for a demo on simulated data and not for a real fleet. The effect of 30 on how many engines are Immediate or High priority has not been measured.

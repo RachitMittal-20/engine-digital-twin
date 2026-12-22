@@ -1,13 +1,16 @@
 namespace EngineTwin.Core.Maintenance;
 
 /// <summary>
-/// Settings of the maintenance planner (ADR-0014). EngineTwin.Api can bind them from the "Planner" configuration
+/// Settings of the maintenance planner (ADR-0014, ADR-0015). EngineTwin.Api can bind them from the "Planner" configuration
 /// section (step 4). Read by <see cref="MaintenancePlanner"/>.
 /// </summary>
 public sealed record PlannerOptions
 {
-    /// <summary>Cycles of predicted life to leave unused: service is planned at RUL - margin. Covers model error.</summary>
-    public int SafetyMarginCycles { get; init; } = 20;
+    /// <summary>
+    /// Cycles of predicted life to leave unused: service is planned at RUL - margin. Covers model error.
+    /// 30 (about 2 x test RMSE) since ADR-0015; it was 20 in ADR-0014. Late-service rates are in docs/performance.md.
+    /// </summary>
+    public int SafetyMarginCycles { get; init; } = 30;
 
     /// <summary>Operating cycles per calendar day, to turn "cycles from now" into a date.</summary>
     public double CyclesPerDay { get; init; } = 6.0;
