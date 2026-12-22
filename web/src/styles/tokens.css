@@ -1,0 +1,116 @@
+/*
+ * Design tokens: the ONE file that holds every colour, radius, blur, shadow, font and motion value of the UI.
+ * Documented in docs/design-system.md (keep both in step). Tailwind reads them through the @theme block in
+ * index.css; ECharts reads them through src/charts/echartsTheme.ts; src/lib/tokens.test.ts checks text contrast.
+ *
+ * Dark only, by design (ADR-0003): the twin is a lit object on a dark stage.
+ * Contrast ratios quoted below were computed by src/lib/tokens.test.ts against the plain page (--bg-0), against
+ * glass under each glow at its peak, and (for --ink-1/--ink-2 only) against the bare page under each glow at its peak.
+ * The figure given is the worst of those (ADR-0028).
+ */
+:root {
+  color-scheme: dark;
+
+  /* ---- Surfaces --------------------------------------------------------------------------------------------- */
+  --bg-0: #0c0916;                              /* page: near-black with a violet cast */
+  --bg-1: #120e20;                              /* sidebar rail, opaque fallback for glass */
+  --bg-2: #191723;                              /* chart plot surface as composited (validator surface) */
+
+  /* Ambient glows painted on the page behind everything (`page-glow` in index.css, used by AppShell).
+     Strong on purpose (ADR-0028): glass cards dim them through --glass-scrim, so text on a card stays AA. */
+  --glow-violet: rgb(122 76 255 / 0.6);         /* top-left */
+  --glow-teal: rgb(46 196 214 / 0.4);           /* top-right */
+  --glow-magenta: rgb(222 76 180 / 0.4);        /* bottom */
+
+  /* Glass cards (`glass` utility, GlassCard). Paint order, bottom to top: scrim, tints, white fill, edge light. */
+  --glass-scrim: rgb(12 9 22 / 0.7);               /* --bg-0 at 70%: dims the glow behind a card to 30% */
+  --glass-tint-violet: rgb(157 124 255 / 0.06);    /* faint violet from the top-left corner */
+  --glass-tint-teal: rgb(60 200 216 / 0.03);       /* fainter teal towards the bottom-right corner */
+  --glass-fill-top: rgb(255 255 255 / 0.06);
+  --glass-fill-bottom: rgb(255 255 255 / 0.025);
+  --glass-fill-raised: rgb(255 255 255 / 0.085);   /* hover / selected (`glass-raised`); brightest fill, used by the test */
+  --glass-border: rgb(255 255 255 / 0.09);
+  --glass-border-strong: rgb(255 255 255 / 0.16);  /* focused or active elements */
+  --glass-edge-top: rgb(255 255 255 / 0.24);       /* the light gradient border at the top edge ... */
+  --glass-edge-mid: rgb(255 255 255 / 0.06);       /* ... fading by mid-height into the plain border */
+  --glass-highlight: rgb(255 255 255 / 0.08);      /* 1px inner top light (inset shadow) */
+  --glass-blur: 20px;
+  --glass-shadow: 0 24px 48px -24px rgb(0 0 0 / 0.6);
+
+  /* ---- Text (AA checked) ---------------------------------------------------------------------------------- */
+  --ink-1: #f5f3fb;   /* primary: titles, numbers        17.9:1 page, 10.2:1 worst glass, 7.7:1 bare under a glow */
+  --ink-2: #c2bdd8;   /* secondary: labels, body          10.9:1 page,  6.2:1 worst glass, 4.7:1 bare under a glow */
+  --ink-3: #aaa3c6;   /* tertiary: captions, axis ticks    8.2:1 page,  4.7:1 worst glass; never on the bare page */
+  --ink-on-accent: #0c0916; /* text set on a solid accent or status fill */
+
+  /* ---- Accents (UI: glows, active states, logo, focus) ------------------------------------------------- */
+  --accent-violet: #9d7cff;
+  --accent-violet-ink: #c4b1ff;  /* violet as text: 10.4:1 page, 5.9:1 worst glass */
+  --accent-teal: #3cc8d8;
+  --accent-teal-ink: #86e3ee;
+  --accent-magenta: #de5bc4;
+  --accent-amber: #f2b54a;
+
+  /* ---- Chart series: marks only, never text. Order is fixed (validated; see docs/design-system.md). ----- */
+  --series-1: #9d7cff;  /* violet */
+  --series-2: #22a6b6;  /* teal   */
+  --series-3: #cf8f26;  /* amber  */
+  --series-4: #d957c0;  /* magenta: never adjacent to teal */
+  --chart-grid: rgb(255 255 255 / 0.06);
+  --chart-axis: rgb(255 255 255 / 0.16);
+  --chart-area-top: 0.35;     /* area fill alpha at the line, fading to 0 at the baseline (echartsTheme.ts) */
+  --chart-line-glow: 12;      /* px of shadowBlur on a line, in the series colour (echartsTheme.ts) */
+
+  /* ---- Status: state only, always shown with an icon and a word (StatusPill). Never a chart series. ----- */
+  --status-healthy: #3fd49a;
+  --status-healthy-ink: #7fe6bd;   /* 13.1:1 page, 7.5:1 worst glass */
+  --status-watch: #f5b13d;
+  --status-watch-ink: #ffd383;     /* 14.0:1 page, 8.0:1 worst glass */
+  --status-critical: #f4527a;
+  --status-critical-ink: #ff92aa;  /*  9.3:1 page, 5.3:1 worst glass */
+  --status-serviced: #8c87a3;
+  --status-serviced-ink: #c9c5da;
+  --status-tint: 0.14;             /* alpha of a status colour used as a pill background */
+
+  /* Deltas: direction x whether up is good (DeltaPill). Re-use status inks so the meaning is the same everywhere. */
+  --delta-good: var(--status-healthy-ink);
+  --delta-bad: var(--status-critical-ink);
+  --delta-neutral: var(--ink-2);
+
+  /* ---- Focus ring (every interactive element, :focus-visible) ------------------------------------------- */
+  --focus-ring: #c4b1ff;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+
+  /* ---- Radii: one per level of the hierarchy --------------------------------------------------------------- */
+  --round-card: 20px;     /* GlassCard */
+  --round-inner: 12px;    /* tiles and rows inside a card, nav items */
+  --round-control: 10px;  /* buttons, inputs */
+  --round-pill: 999px;    /* pills, badges, segmented controls */
+
+  /* ---- Type ------------------------------------------------------------------------------------------------ */
+  --face-ui: 'IBM Plex Sans Variable', 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --face-num: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  /* Scale (1.2 minor third on a 14px UI base): caption 12, body 14, label 13, h3 16, h2 20, h1 24, figure 32, hero 44 */
+  --size-caption: 0.75rem;
+  --size-label: 0.8125rem;
+  --size-body: 0.875rem;
+  --size-h3: 1rem;
+  --size-h2: 1.25rem;
+  --size-h1: 1.5rem;
+  --size-figure: 2rem;
+  --size-hero: 2.75rem;
+
+  /* ---- Motion ---------------------------------------------------------------------------------------------- */
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-fast: 120ms;
+  --motion-base: 220ms;
+}
+
+/* Reduced motion: every duration collapses; components also check useReducedMotion() for JS-driven motion. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+  }
+}

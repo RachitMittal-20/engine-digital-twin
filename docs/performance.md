@@ -191,3 +191,14 @@ From the running API (`dotnet run -c Release`, Development, default settings, on
 | History of an engine read twice, 153 cycles | starts at cycle 1, contiguous, 2,657 bytes | `GET /api/engines/20/history` |
 | Per-tick inference latency after the change (13 ticks only) | p50 0.722 ms, p95 0.837 ms | `GET /api/model` → `inference`; the back-fill call is not in this tracker |
 
+
+## Web bundle (step 6, 2026-12-23)
+
+Measured from `npx vite build` in `web/` (Vite 8.4.5, Rolldown) on macOS arm64, Node 24.14.0. Sizes as printed by the build; gzip is Vite's own estimate. **One build (re-run after the glow, glass and chart-glow changes of ADR-0028); no network or load-time measurement yet.**
+
+| What | Size | gzip |
+|---|---|---|
+| App shell chunk (React, React Router, framer-motion, SignalR client, Zustand, icons, components) | 548.93 kB | 174.69 kB |
+| `/styleguide` chunk, loaded on demand (ECharts core with line, bar, grid, tooltip, mark line, aria and the canvas renderer, plus the page) | 587.73 kB | 198.46 kB |
+| CSS (Tailwind output and tokens) | 35.71 kB | 7.55 kB |
+| Fonts, Latin subset: Plex Sans variable / Plex Mono 400 / Plex Mono 500 | 45.7 / 14.6 / 14.9 kB (woff2) | n/a |

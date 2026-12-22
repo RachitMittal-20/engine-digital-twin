@@ -28,3 +28,7 @@ This folder holds the architecture decision records (ADRs) for Engine Digital Tw
 | [0022](0022-troubleshooting-decision-trees-in-json.md) | Troubleshooting trees as a JSON data file with a generic walker and a fixed rule vocabulary | Step 5 | Accepted |
 | [0023](0023-questpdf-for-engine-reports.md) | QuestPDF (Community licence) for the engine report, with charts drawn as SVG | Step 5 | Accepted |
 | [0024](0024-backfill-history-when-an-engine-joins.md) | Back-fill an engine's history from cycle 1 when it joins, in one batched call; keep 500 cycles | Step 5 follow-up | Accepted |
+| [0025](0025-echarts-for-dashboard-charts.md) | ECharts (modular import) for dashboard charts | Step 6 | Accepted |
+| [0026](0026-zustand-store-shape.md) | Two Zustand stores: live fleet (owns the SignalR connection) and UI | Step 6 | Accepted |
+| [0027](0027-ibm-plex-sans-and-mono.md) | IBM Plex Sans for the UI and IBM Plex Mono for numbers, self-hosted | Step 6 | Accepted |
+| [0028](0028-strong-glows-with-a-scrim-under-glass.md) | Doubled page glows, with a dark scrim under glass and lighter inks so text stays AA | Step 6 | Accepted |

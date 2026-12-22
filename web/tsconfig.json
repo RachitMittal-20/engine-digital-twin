@@ -1,0 +1,9 @@
+{
+  // Solution file: `tsc -b` checks the app, the tests and the build tooling, each with its own settings.
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.test.json" },
+    { "path": "./tsconfig.node.json" }
+  ]
+}

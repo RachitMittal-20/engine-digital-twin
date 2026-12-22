@@ -1,0 +1,153 @@
+# Design system
+
+The dashboard's visual language. Every value here lives in one file, [`web/src/styles/tokens.css`](../web/src/styles/tokens.css). Change a value there and in this document together. To see every component with sample data, run the web app and open `/styleguide`.
+
+The style follows the reference screenshots in `docs/design-reference/` (ADR-0003): dark glass cards lit by soft coloured glows. Only the feel is taken from them. Their brand, wording, product names and layout are not copied.
+
+## Principles
+
+1. **The data is the loudest thing on screen.** Surfaces are quiet glass. Colour is spent on status, chart marks and a few accents.
+2. **Status is never colour alone.** Every status has an icon and a word as well as its colour (`StatusPill`, badges with an accessible label, `DeltaPill` with an arrow and a sign).
+3. **Numbers are set in a monospace face with tabular figures.** Live values change every tick, and with fixed-width digits they do not shift sideways as they update. The mono face also makes figures read like instrument readouts, which suits a monitoring tool.
+4. **One signature element.** The `RadialGauge` is drawn as a compressor stage seen end-on: swept blades light up to the value. Everything around it stays plain.
+5. **Motion answers the user.** The nav pill and the range pill slide when you choose something. Nothing animates on its own except the live dot. Under `prefers-reduced-motion` everything is instant (CSS reset plus `MotionConfig reducedMotion="user"`; ECharts `animation: false`).
+
+## Tokens
+
+### Surfaces
+
+| Token | Value | Use |
+|---|---|---|
+| `--bg-0` | `#0c0916` | Page: near-black with a violet cast |
+| `--bg-1` | `#120e20` | Sidebar rail; opaque fallback for glass where `backdrop-filter` is unsupported |
+| `--bg-2` | `#191723` | Chart surface as composited (used to validate the series palette) |
+| `--glow-violet` | `rgb(122 76 255 / 0.6)` | Glow at the top left of the page, 80 × 56 rem |
+| `--glow-teal` | `rgb(46 196 214 / 0.4)` | Glow at the top right, 68 × 48 rem |
+| `--glow-magenta` | `rgb(222 76 180 / 0.4)` | Glow at the bottom, 100 × 48 rem |
+| `--glass-scrim` | `--bg-0` at 70% | Bottom layer of glass: dims the glow behind a card to 30%, so card text stays AA (ADR-0028) |
+| `--glass-tint-violet` / `--glass-tint-teal` | violet at 6% / teal at 3% | Faint corner-to-corner tint that gives a card depth |
+| `--glass-fill-top` / `--glass-fill-bottom` | white at 6% / 2.5% | Card fill, as a vertical gradient |
+| `--glass-fill-raised` | white at 8.5% | Hover and selected glass (`glass-raised`); also the active nav pill |
+| `--glass-border` / `--glass-border-strong` | white at 9% / 16% | 1px card edge; focused or active edge |
+| `--glass-edge-top` / `--glass-edge-mid` | white at 24% / 6% | The light gradient border: brightest along the top edge, gone by 80% of the height |
+| `--glass-highlight` | white at 8% | 1px inset light just inside the top edge |
+| `--glass-blur` | `20px` | Backdrop blur of glass |
+
+The glows are drawn by the `page-glow` utility. Each fades through a 40% stop at 35% of its radius, so it has a bright core and a long, soft tail. The `glass` utility paints, bottom to top: the scrim, the tint, the white fill, then the gradient border (a masked `::before`). Where `backdrop-filter` is not supported, the scrim is replaced by opaque `--bg-1`.
+
+### Text
+
+Contrast was computed by `web/src/lib/tokens.test.ts`, which reads `tokens.css` and fails the build if a text token drops below 4.5:1. It checks three backgrounds:
+- **Page:** plain `--bg-0`.
+- **Worst glass:** the glass layers (scrim, tints, and the brightest fill, white at 8.5%) over each glow at its peak. The teal glow is the worst one, because teal is the brightest of the three.
+- **Bare page under a glow:** each glow at its peak with no card in between. Only `--ink-1` and `--ink-2` are allowed there. That covers the TopBar title and subtitle, and page-section titles and descriptions (`SectionHeader` at level 2 uses `--ink-2` for its description for this reason).
+
+| Token | Value | Use | On page | On worst glass | Bare, under a glow |
+|---|---|---|---|---|---|
+| `--ink-1` | `#f5f3fb` | Titles, figures | 17.9:1 | 10.2:1 | 7.7:1 |
+| `--ink-2` | `#c2bdd8` | Labels, body, page-level descriptions | 10.9:1 | 6.2:1 | 4.7:1 |
+| `--ink-3` | `#aaa3c6` | Captions and axis ticks, on glass or the sidebar only | 8.2:1 | 4.7:1 | not allowed |
+| `--ink-on-accent` | `#0c0916` | Text on a solid violet or status fill | at least 4.5:1, checked by the test | | |
+
+`--ink-2` and `--ink-3` were lightened when the glows were doubled (ADR-0028). The least room is `--ink-2` on the bare page under the teal glow (4.66:1) and `--ink-3` on glass under the teal glow (4.69:1). Do not darken either, thin the scrim or brighten a glow without re-running the test. The status and accent inks have 5.3:1 or more on the worst glass.
+
+### Accents (UI)
+
+`--accent-violet #9d7cff`, `--accent-teal #3cc8d8`, `--accent-magenta #de5bc4`, `--accent-amber #f2b54a`. They are used for glows, the active nav state, the logo and the focus ring. Two of them have an "ink" variant for text: `--accent-violet-ink #c4b1ff` and `--accent-teal-ink #86e3ee`.
+
+### Chart series (marks only)
+
+| Slot | Token | Value |
+|---|---|---|
+| 1 | `--series-1` | `#9d7cff` violet |
+| 2 | `--series-2` | `#22a6b6` teal |
+| 3 | `--series-3` | `#cf8f26` amber |
+| 4 | `--series-4` | `#d957c0` magenta |
+
+The order is fixed and is part of the colour-blind safety. It was checked with the dataviz palette validator in dark mode against `--bg-2`. All checks pass: lightness band, chroma floor, worst adjacent CVD ΔE 11.9 (deuteranopia), worst adjacent normal-vision ΔE 20.7, and 3:1 contrast. Rules that follow from it:
+- **Never put teal and magenta next to each other.** Their CVD ΔE is about 1 under deuteranopia. For that reason, charts where every pair of series must be told apart (scatter, small multiples) use **at most three series**.
+- Series colours are for marks (lines, bars, dots). Text, values and legends use the ink tokens.
+- No fifth colour is generated. Further series fold into "Other" or move to small multiples.
+
+### Status (state only)
+
+| Status | Colour | Ink (text) | Icon | Meaning (server bands, ADR-0013) |
+|---|---|---|---|---|
+| Healthy | `#3fd49a` | `#7fe6bd` | circle-check | Health 70 or more |
+| Watch | `#f5b13d` | `#ffd383` | eye | Health 40 to 70 |
+| Critical | `#f4527a` | `#ff92aa` | octagon-alert | Health below 40 |
+| Serviced | `#8c87a3` | `#c9c5da` | wrench | Waiting to restart (ADR-0021) |
+
+Status colours are never used as chart series, and series colours never stand for a status. Watch amber and series amber are close, so a status is always identified by its icon and word. Deltas reuse the status inks: better is `--status-healthy-ink`, worse is `--status-critical-ink`, and no change is `--ink-2`.
+
+### Type
+
+- **Sans, for words:** IBM Plex Sans (variable, weights 100 to 700), self-hosted through `@fontsource-variable/ibm-plex-sans`.
+- **Mono, for numbers:** IBM Plex Mono 400 and 500, through `@fontsource/ibm-plex-mono`. The `.num` utility adds `tabular-nums` and `slashed-zero` (the second applies only where the font supports it).
+- Choice and alternatives: ADR-0027.
+
+| Name (Tailwind class) | Size / line height | Use |
+|---|---|---|
+| `text-hero` | 44 / 48 | The single headline figure of a page |
+| `text-figure` | 32 / 36 | KPI and gauge figures |
+| `text-h1` | 24 / 32 | Page title (TopBar) |
+| `text-h2` | 20 / 28 | Page sections |
+| `text-h3` | 16 / 22 | Card titles |
+| `text-body` | 14 / 22 | Body text |
+| `text-label` | 13 / 18 | Labels, controls |
+| `text-caption` | 12 / 16 | Captions, axis text, badges |
+
+Text is set in sentence case. There are no all-caps labels; the sidebar group labels "Monitor" and "Act" are in sentence case too.
+
+### Radii, focus, motion
+
+| Token | Value | Use |
+|---|---|---|
+| `--round-card` | 20px | `GlassCard` |
+| `--round-inner` | 12px | Tiles, rows and nav items inside a card |
+| `--round-control` | 10px | Buttons, inputs, focus outline |
+| `--round-pill` | 999px | Pills, badges, segmented controls |
+| `--focus-ring` | `#c4b1ff`, 2px, 2px offset | `:focus-visible` on every interactive element |
+| `--motion-ease` | `cubic-bezier(0.22, 1, 0.36, 1)` | Ease-out for UI transitions |
+| `--motion-fast` / `--motion-base` | 120 / 220 ms (0 under reduced motion) | Colour transitions, gauge blades |
+
+The radius steps down by level: card, then the things inside a card, then controls. Nesting stays legible this way, instead of every block sharing one radius.
+
+## Components
+
+Each component is in its own file in `web/src/components/`. A comment at the top of each file says what it is for and who uses it.
+
+| Component | What it is |
+|---|---|
+| `AppShell` | Page backdrop with glows, the `Sidebar`, the `TopBar` and the routed page. Includes a skip link. |
+| `Sidebar` | Our logo mark (`LogoMark`), the groups Monitor (Overview, Fleet, Digital twin) and Act (Maintenance, Reports), and Settings at the foot. The active item has a sliding glass pill. Live badges: Critical engines on Fleet, Immediate and High services on Maintenance. Collapses to a 72px icon rail below 1024px. |
+| `TopBar` | Page title and subtitle (set by each page through `usePageHeader`), the `TimeRangePill`, the `LiveIndicator` and the page's export button. |
+| `TimeRangePill` | 50 cycles / 200 cycles / All. Built on native radio inputs, so keyboard support needs no extra code. Persisted in localStorage. |
+| `LiveIndicator` | Connection state: Live (with speed), Stale (no snapshot for 3 tick intervals), Connecting, Reconnecting, or Offline with a retry countdown. Changes are announced in a polite live region. |
+| `GlassCard` | The glass surface: scrim, tint, fill and gradient top edge. Padding sizes `sm` / `md` / `lg`; `raised` for selected items (`glass-raised`, which brightens the fill and keeps the scrim). |
+| `KpiCard` | Icon tile, label, delta pill, figure and unit, sparkline, caption. |
+| `Sparkline` | 2px line, 10% wash and an end dot with a surface ring. Plain SVG, decorative, because the card states the value. |
+| `StatusPill` | Icon, word and an optional count on a tinted fill. |
+| `DeltaPill` | Arrow and signed value. Its colour depends on whether up is good; the accessible label says "better" or "worse". |
+| `RadialGauge` | The blade ring. `role="meter"` with a value text. Coloured by status or by a tone. |
+| `SectionHeader` | Title, one-line description and actions on the right. |
+| `EmptyState` | Icon, a statement of why there is nothing to show, and the next step. The `error` tone uses `role="alert"`. |
+| `Skeleton`, `SkeletonText`, `KpiCardSkeleton`, `ChartCardSkeleton` | Placeholders shaped like what is loading. The pulse stops under reduced motion. |
+| `Button` | Variants: primary (one per screen), glass, ghost. Passing `href` renders a link. |
+| `EChart` (`web/src/charts/`) | The one ECharts wrapper (ADR-0025): token theme, modular imports, reduced-motion aware, an aria description, and a "Show data" table. |
+
+## Charts
+
+- Grid and axes are solid 1px hairlines (`--chart-grid`, `--chart-axis`), never dashed.
+- Lines are 2px with a soft glow in their own colour (`shadowBlur` 12, `--chart-line-glow`). Area fills are a vertical gradient from the series colour at 35% (`--chart-area-top`) down to 0% at the baseline. Both come from `lineSeriesStyle(color)` in `echartsTheme.ts`, so every chart gets the same look. Bars are at most 24px wide with 4px rounded ends.
+- Reference lines (thresholds) are dashed at 1.5px in the secondary ink, with no glow, and end in a name and a number ("Healthy from 70").
+- One series has no legend; the chart title says what it shows. Two or more series always have a legend.
+- Never two y-axes on one chart.
+- Every chart has a description for screen readers and a "Show data" table.
+
+## Writing
+
+- Use sentence case and plain verbs. Name things the way an engineer on the floor would, not the way the code does.
+- A button says what happens: "Export report", "Try again".
+- Errors say what failed and how to fix it. They never apologise.
+- Values on `/styleguide` are samples and say so. Real numbers come only from the running API or from `docs/performance.md` (project honesty rules).

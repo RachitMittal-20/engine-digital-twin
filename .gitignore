@@ -26,3 +26,6 @@ dist/
 .DS_Store
 
 # NOTE: ml/artifacts/*.onnx is deliberately NOT ignored. We ship the trained model.
+
+# Playwright MCP screenshots and logs (local review only)
+.playwright-mcp/

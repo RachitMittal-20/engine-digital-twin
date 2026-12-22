@@ -1,0 +1,185 @@
+/*
+ * Global stylesheet, imported once by src/main.tsx.
+ * 1. Tailwind v4 (CSS-first: no tailwind.config.js).
+ * 2. The design tokens (tokens.css) exposed to Tailwind through @theme inline, so `bg-bg-0`, `text-ink-2`,
+ *    `rounded-card`, `font-mono` etc. resolve to the token variables at run time.
+ * 3. Base element styles, the page glow, focus rings, and four small utilities (glass, glass-raised, num, page-glow).
+ */
+@import 'tailwindcss';
+@import './tokens.css';
+
+/* ---- Token -> Tailwind theme mapping ------------------------------------------------------------------------- */
+@theme inline {
+  /* Colours: bg-*, text-*, border-*, fill-*, stroke-* */
+  --color-bg-0: var(--bg-0);
+  --color-bg-1: var(--bg-1);
+  --color-bg-2: var(--bg-2);
+  --color-ink-1: var(--ink-1);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-ink-on-accent: var(--ink-on-accent);
+  --color-glass-raised: var(--glass-fill-raised);
+  --color-glass-border: var(--glass-border);
+  --color-glass-border-strong: var(--glass-border-strong);
+  --color-violet: var(--accent-violet);
+  --color-violet-ink: var(--accent-violet-ink);
+  --color-teal: var(--accent-teal);
+  --color-teal-ink: var(--accent-teal-ink);
+  --color-magenta: var(--accent-magenta);
+  --color-amber: var(--accent-amber);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
+  --color-series-4: var(--series-4);
+  --color-healthy: var(--status-healthy);
+  --color-healthy-ink: var(--status-healthy-ink);
+  --color-watch: var(--status-watch);
+  --color-watch-ink: var(--status-watch-ink);
+  --color-critical: var(--status-critical);
+  --color-critical-ink: var(--status-critical-ink);
+  --color-serviced: var(--status-serviced);
+  --color-serviced-ink: var(--status-serviced-ink);
+
+  /* Type: font-sans / font-mono and the named sizes text-caption ... text-hero */
+  --font-sans: var(--face-ui);
+  --font-mono: var(--face-num);
+  --text-caption: var(--size-caption);
+  --text-caption--line-height: 1rem;
+  --text-label: var(--size-label);
+  --text-label--line-height: 1.125rem;
+  --text-body: var(--size-body);
+  --text-body--line-height: 1.375rem;
+  --text-h3: var(--size-h3);
+  --text-h3--line-height: 1.375rem;
+  --text-h2: var(--size-h2);
+  --text-h2--line-height: 1.75rem;
+  --text-h1: var(--size-h1);
+  --text-h1--line-height: 2rem;
+  --text-figure: var(--size-figure);
+  --text-figure--line-height: 2.25rem;
+  --text-hero: var(--size-hero);
+  --text-hero--line-height: 3rem;
+
+  /* Radii: rounded-card / rounded-inner / rounded-control / rounded-pill */
+  --radius-card: var(--round-card);
+  --radius-inner: var(--round-inner);
+  --radius-control: var(--round-control);
+  --radius-pill: var(--round-pill);
+
+  --ease-glass: var(--motion-ease);
+}
+
+/* ---- Base ------------------------------------------------------------------------------------------------------ */
+@layer base {
+  html {
+    background-color: var(--bg-0);
+    color: var(--ink-1);
+    font-family: var(--face-ui);
+    font-size: 100%;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    min-height: 100dvh;
+    font-size: var(--size-body);
+    line-height: 1.5;
+  }
+
+  /* Visible keyboard focus on everything interactive (project rules, step 6 item 6). Mouse clicks do not show it. */
+  :focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: var(--focus-ring-offset);
+    border-radius: var(--round-control);
+  }
+
+  ::selection {
+    background: rgb(157 124 255 / 0.35);
+  }
+}
+
+/* ---- Utilities -------------------------------------------------------------------------------------------------- */
+
+/*
+ * The glass surface of GlassCard, the TopBar controls and glass buttons. Layers, bottom to top (the same order
+ * src/lib/tokens.test.ts composites when it checks text contrast):
+ *   background-color  --glass-scrim: dims whatever glow is behind the card (opaque --bg-1 where blur is unsupported)
+ *   2nd image         the faint violet -> teal tint, corner to corner, for depth
+ *   1st image         the white fill, brighter at the top
+ *   ::before          the 1px light edge: a gradient border, brightest along the top, fading out by mid-height
+ */
+@utility glass {
+  position: relative;
+  background-color: var(--bg-1);
+  background-image:
+    linear-gradient(180deg, var(--glass-fill-top), var(--glass-fill-bottom)),
+    linear-gradient(135deg, var(--glass-tint-violet), transparent 55%, var(--glass-tint-teal));
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    var(--glass-shadow);
+
+  /* Gradient border: a 1px ring cut out of a gradient with a mask, laid exactly over the plain border. */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    padding: 1px;
+    border-radius: inherit;
+    background: linear-gradient(180deg, var(--glass-edge-top), var(--glass-edge-mid) 40%, transparent 80%);
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+
+  @supports (backdrop-filter: blur(1px)) {
+    background-color: var(--glass-scrim);
+    backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  }
+}
+
+/* One step brighter glass: hover on glass buttons, GlassCard `raised`. Swaps the fill, keeps the scrim under it. */
+@utility glass-raised {
+  --glass-fill-top: var(--glass-fill-raised);
+  --glass-fill-bottom: var(--glass-fill-raised);
+  border-color: var(--glass-border-strong);
+}
+
+/* Numbers: the monospace face with tabular figures and a slashed zero, so live values do not jitter as they change. */
+@utility num {
+  font-family: var(--face-num);
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-feature-settings: 'tnum' 1, 'zero' 1;
+  letter-spacing: -0.01em;
+}
+
+/*
+ * The page backdrop (AppShell): three large glows, fixed so they do not scroll with content. Each fades through a
+ * 40% mid stop, so it has a bright core and a long soft tail instead of a visible cone.
+ */
+@utility page-glow {
+  background-color: var(--bg-0);
+  background-image:
+    radial-gradient(80rem 56rem at 0% 0%, var(--glow-violet), color-mix(in srgb, var(--glow-violet) 40%, transparent) 35%, transparent 72%),
+    radial-gradient(68rem 48rem at 100% 0%, var(--glow-teal), color-mix(in srgb, var(--glow-teal) 40%, transparent) 35%, transparent 72%),
+    radial-gradient(100rem 48rem at 55% 110%, var(--glow-magenta), color-mix(in srgb, var(--glow-magenta) 40%, transparent) 35%, transparent 72%);
+  background-attachment: fixed;
+}
+
+/* Reduced motion: stop CSS animations and transitions everywhere (framer-motion is handled by MotionConfig in main.tsx). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

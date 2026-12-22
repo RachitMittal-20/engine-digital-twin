@@ -1,4 +1,4 @@
-# CI for the C# server: build and test on Linux AND Windows.
+# CI for the C# server (build and test on Linux AND Windows) and the web app (typecheck, unit tests, build).
 # Windows matters because the demo ships as a Windows x64 executable (ADR-0001) while development happens on a Mac.
 # The tests need no raw data: the parity contract (ml/artifacts/*.json, *.onnx) is in git. The real-data tests
 # (the loader check and the step 3 HealthCalibrationTests) skip themselves because data/raw/ is git-ignored (ADR-0002).
@@ -44,3 +44,31 @@ jobs:
           name: test-results-${{ matrix.os }}
           path: test-results
           if-no-files-found: warn
+
+  web:
+    name: web
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install (lockfile only)
+        run: npm ci
+
+      - name: Typecheck (strict; app, tests and tooling)
+        run: npx tsc -b
+
+      - name: Unit tests (backoff, store reducers, formatting, token contrast)
+        run: npm test
+
+      - name: Build
+        run: npx vite build
+

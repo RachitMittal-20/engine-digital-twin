@@ -1,0 +1,61 @@
+// One headline figure: icon tile + label, delta pill, the number (mono, tabular), a caption and a sparkline.
+// The Overview's four KPIs (step 7) are KpiCards; sample data on /styleguide. Value arrives pre-formatted (lib/format.ts).
+import type { LucideIcon } from 'lucide-react'
+import { cn } from '../lib/cn'
+import { DeltaPill, type DeltaPillProps } from './DeltaPill'
+import { GlassCard } from './GlassCard'
+import { Sparkline } from './Sparkline'
+
+export interface KpiCardProps {
+  icon: LucideIcon
+  label: string
+  /** The figure, already formatted ("72.4"). */
+  value: string
+  /** Small unit after the figure ("cycles", "/ 100"). */
+  unit?: string
+  /** Delta vs a named reference; omit to hide the pill. */
+  delta?: Omit<DeltaPillProps, 'className'>
+  /** One line under the figure: what it is measured against ("vs 50 cycles ago"). */
+  caption?: string
+  /** Recent values for the sparkline (oldest first). */
+  trend?: number[]
+  trendDomain?: [number, number]
+  /** Series token of the icon tint and sparkline. */
+  tone?: `--series-${1 | 2 | 3 | 4}`
+  className?: string
+}
+
+export function KpiCard({ icon: Icon, label, value, unit, delta, caption, trend, trendDomain, tone = '--series-1', className }: KpiCardProps) {
+  return (
+    <GlassCard as="article" padding="md" className={cn('flex min-w-0 flex-col gap-3', className)} aria-label={label}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          {/* Icon tile: the series colour at low strength, so four cards are told apart without loud blocks. */}
+          <span
+            aria-hidden
+            className="grid size-8 shrink-0 place-items-center rounded-inner ring-1 ring-inset ring-white/10"
+            style={{ backgroundColor: `color-mix(in oklab, var(${tone}) 18%, transparent)`, color: `var(${tone})` }}
+          >
+            <Icon className="size-4" strokeWidth={1.75} />
+          </span>
+          <h3 className="truncate text-label font-medium text-ink-2" title={label}>
+            {label}
+          </h3>
+        </div>
+        {delta && <DeltaPill {...delta} className="shrink-0" />}
+      </div>
+
+      {/* Figure and sparkline share a row; the figure never wraps, the sparkline shrinks first. */}
+      <div className="flex items-end justify-between gap-3">
+        <p className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap">
+          <span className="num text-figure font-medium text-ink-1">{value}</span>
+          {unit && <span className="text-label text-ink-3">{unit}</span>}
+        </p>
+        {trend && trend.length > 1 && (
+          <Sparkline values={trend} color={tone} domain={trendDomain} width={88} height={32} className="min-w-0 shrink" />
+        )}
+      </div>
+      {caption && <p className="text-caption text-ink-3">{caption}</p>}
+    </GlassCard>
+  )
+}
