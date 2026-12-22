@@ -34,4 +34,4 @@ If FD003 finishes early, add FD001 as a benchmark. If time remains after the cor
 ## Source and citation
 - Data: https://data.nasa.gov/docs/legacy/CMAPSSData.zip (raw files are git-ignored, see `data/raw/`).
 - Citation, as given in `data/raw/readme.txt`: A. Saxena, K. Goebel, D. Simon, and N. Eklund, "Damage Propagation Modeling for Aircraft Engine Run-to-Failure Simulation", Proceedings of the 1st International Conference on Prognostics and Health Management (PHM08), Denver CO, Oct 2008. A copy of the paper is in `data/raw/`.
-- TODO(owner): verify link or DOI before citing in `docs/literature.md`.
+- Verified links (checked 2026-12-22): IEEE Xplore https://ieeexplore.ieee.org/abstract/document/4711414 · NASA Technical Reports Server https://ntrs.nasa.gov/citations/20090029214
