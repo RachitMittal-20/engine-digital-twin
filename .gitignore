@@ -1,0 +1,22 @@
+# Raw NASA C-MAPSS data: never committed (see ADR-0002)
+data/raw/
+*.zip
+
+# Python
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+
+# .NET
+bin/
+obj/
+*.user
+
+# Node
+node_modules/
+dist/
+
+# OS files
+.DS_Store
+
+# NOTE: ml/artifacts/*.onnx is deliberately NOT ignored. We ship the trained model.

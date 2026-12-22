@@ -1,0 +1,9 @@
+# Decision records
+
+This folder holds the architecture decision records (ADRs) for Engine Digital Twin. Each file records one non-trivial decision: what forced the choice, the real alternatives compared, what was chosen and why, and what we give up. Files are numbered in order (`NNNN-short-kebab-title.md`) and written in the same step as the decision, before the commit. Records are never deleted: if a later decision replaces an earlier one, the old record's status becomes `Superseded by ADR-NNNN`. Every record is listed in the index below.
+
+| ADR | Title | Step | Status |
+|---|---|---|---|
+| [0001](0001-overall-architecture.md) | Overall architecture | Step 0 | Accepted |
+| [0002](0002-dataset-cmapss-fd003.md) | Dataset: C-MAPSS FD003 | Step 0 | Accepted |
+| [0003](0003-visual-direction.md) | Visual direction and 3D interactions | Step 0 | Accepted |
