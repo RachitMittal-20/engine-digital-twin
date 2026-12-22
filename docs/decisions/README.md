@@ -7,3 +7,7 @@ This folder holds the architecture decision records (ADRs) for Engine Digital Tw
 | [0001](0001-overall-architecture.md) | Overall architecture | Step 0 | Accepted |
 | [0002](0002-dataset-cmapss-fd003.md) | Dataset: C-MAPSS FD003 | Step 0 | Accepted |
 | [0003](0003-visual-direction.md) | Visual direction and 3D interactions | Step 0 | Accepted |
+| [0004](0004-validation-split-by-engine.md) | Validation split by engine (GroupKFold) | Step 1 | Accepted |
+| [0005](0005-rul-target-cap-125.md) | RUL target: piecewise linear, cap 125 | Step 1 | Accepted |
+| [0006](0006-feature-window-and-set.md) | Feature window 30 and feature set | Step 1 | Accepted |
+| [0007](0007-rul-model-choice.md) | RUL model: HistGradientBoosting, double-core ONNX | Step 1 | Accepted |

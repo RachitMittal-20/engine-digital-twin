@@ -1,0 +1,272 @@
+{
+  "generated_at": "2026-12-22T09:03:44+00:00",
+  "step": "Step 1",
+  "dataset": {
+    "name": "C-MAPSS FD003 (simulated turbofan)",
+    "train_engines": 100,
+    "train_rows": 24720,
+    "test_engines": 100,
+    "test_rows": 16596,
+    "train_engine_cycles": {
+      "min": 145,
+      "max": 525
+    },
+    "test_engine_cycles": {
+      "min": 38,
+      "max": 475
+    }
+  },
+  "target": {
+    "type": "piecewise-linear",
+    "cap": 125
+  },
+  "features": {
+    "window": 30,
+    "count": 64,
+    "dropped_sensors": [
+      "s1",
+      "s5",
+      "s16",
+      "s18",
+      "s19"
+    ],
+    "kept_sensors": [
+      "s2",
+      "s3",
+      "s4",
+      "s6",
+      "s7",
+      "s8",
+      "s9",
+      "s10",
+      "s11",
+      "s12",
+      "s13",
+      "s14",
+      "s15",
+      "s17",
+      "s20",
+      "s21"
+    ]
+  },
+  "validation": {
+    "scheme": "GroupKFold(n_splits=5) grouped by unit id on all training rows",
+    "target": "capped RUL",
+    "predictions": "clamped to [0, 125]"
+  },
+  "test_evaluation": {
+    "rows": "last recorded cycle of each of the 100 test engines",
+    "truth": "RUL_FD003.txt, uncapped (primary); *_vs_capped_truth uses min(truth, 125)",
+    "predictions": "clamped to [0, 125]",
+    "phm08_score": "sum(exp(-d/13)-1) for d<0, sum(exp(d/10)-1) for d>=0, d = predicted - true",
+    "true_rul_max": 145.0,
+    "engines_with_true_rul_over_cap": 15
+  },
+  "models": {
+    "baseline_mean": {
+      "description": "Predicts the mean capped training RUL for every row",
+      "params": {
+        "constant": null,
+        "quantile": null,
+        "strategy": "mean"
+      },
+      "selectable": false,
+      "cv": {
+        "rmse_per_fold": [
+          40.6295,
+          40.6231,
+          40.6231,
+          40.6326,
+          40.6231
+        ],
+        "rmse_mean": 40.62630653745871,
+        "rmse_std": 0.0040051957478409676
+      },
+      "test": {
+        "rmse": 45.06954844096662,
+        "phm08_score": 57949.63715865418,
+        "mean_error": 17.823203883495147,
+        "rmse_vs_capped_truth": 43.70001135914202,
+        "phm08_score_vs_capped_truth": 57686.92164191835
+      }
+    },
+    "ridge": {
+      "description": "StandardScaler + Ridge linear regression (alpha=1.0)",
+      "params": {
+        "memory": null,
+        "transform_input": null,
+        "verbose": false,
+        "standardscaler__copy": true,
+        "standardscaler__with_mean": true,
+        "standardscaler__with_std": true,
+        "ridge__alpha": 1.0,
+        "ridge__copy_X": true,
+        "ridge__fit_intercept": true,
+        "ridge__max_iter": null,
+        "ridge__positive": false,
+        "ridge__random_state": null,
+        "ridge__solver": "auto",
+        "ridge__tol": 0.0001
+      },
+      "onnx_conversion": {
+        "converted": true,
+        "rows_checked": 41316,
+        "max_abs_diff": 7.627433120660498e-06,
+        "rows_over_tolerance": 0,
+        "within_tolerance": true,
+        "onnx_size_bytes": 2138
+      },
+      "selectable": true,
+      "cv": {
+        "rmse_per_fold": [
+          17.9588,
+          17.415,
+          16.0795,
+          17.4125,
+          18.3547
+        ],
+        "rmse_mean": 17.444084468907043,
+        "rmse_std": 0.7691730592683389
+      },
+      "test": {
+        "rmse": 19.61084227730827,
+        "phm08_score": 811.2003298087341,
+        "mean_error": 4.467679932578295,
+        "rmse_vs_capped_truth": 18.137716218818,
+        "phm08_score_vs_capped_truth": 736.5936446024431
+      }
+    },
+    "hist_gradient_boosting": {
+      "description": "HistGradientBoostingRegressor (300 iters, lr 0.05, 15 leaves, min 40 per leaf, l2 1.0)",
+      "params": {
+        "categorical_features": "from_dtype",
+        "early_stopping": false,
+        "interaction_cst": null,
+        "l2_regularization": 1.0,
+        "learning_rate": 0.05,
+        "loss": "squared_error",
+        "max_bins": 255,
+        "max_depth": null,
+        "max_features": 1.0,
+        "max_iter": 300,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "monotonic_cst": null,
+        "n_iter_no_change": 10,
+        "quantile": null,
+        "random_state": 0,
+        "scoring": "loss",
+        "tol": 1e-07,
+        "validation_fraction": 0.1,
+        "verbose": 0,
+        "warm_start": false
+      },
+      "onnx_conversion": {
+        "converted": true,
+        "rows_checked": 41316,
+        "max_abs_diff": 7.826331142268828e-06,
+        "rows_over_tolerance": 0,
+        "within_tolerance": true,
+        "onnx_size_bytes": 326583,
+        "if_trained_on_float64": {
+          "max_abs_diff_onnx_vs_sklearn_float64": 12.329730955275323,
+          "rows_over_tolerance": 19649
+        }
+      },
+      "selectable": true,
+      "cv": {
+        "rmse_per_fold": [
+          11.0307,
+          10.3085,
+          10.5352,
+          11.6083,
+          12.1981
+        ],
+        "rmse_mean": 11.136124756028897,
+        "rmse_std": 0.6939738431841217
+      },
+      "test": {
+        "rmse": 14.533048242156523,
+        "phm08_score": 356.2880416216701,
+        "mean_error": 1.1581905246947917,
+        "rmse_vs_capped_truth": 13.010059809255914,
+        "phm08_score_vs_capped_truth": 315.99661660187644
+      }
+    },
+    "random_forest": {
+      "description": "RandomForestRegressor (150 trees, depth 10, min 10 per leaf, 1/3 features per split)",
+      "params": {
+        "bootstrap": true,
+        "ccp_alpha": 0.0,
+        "criterion": "squared_error",
+        "max_depth": 10,
+        "max_features": 0.33,
+        "max_leaf_nodes": null,
+        "max_samples": null,
+        "min_impurity_decrease": 0.0,
+        "min_samples_leaf": 10,
+        "min_samples_split": 2,
+        "min_weight_fraction_leaf": 0.0,
+        "monotonic_cst": null,
+        "n_estimators": 150,
+        "n_jobs": -1,
+        "oob_score": false,
+        "random_state": 0,
+        "verbose": 0,
+        "warm_start": false
+      },
+      "onnx_conversion": {
+        "converted": true,
+        "rows_checked": 41316,
+        "max_abs_diff": 6.235418354094691e-06,
+        "rows_over_tolerance": 0,
+        "within_tolerance": true,
+        "onnx_size_bytes": 4973931,
+        "if_trained_on_float64": {
+          "max_abs_diff_onnx_vs_sklearn_float64": 6.235418354094691e-06,
+          "rows_over_tolerance": 0
+        }
+      },
+      "selectable": true,
+      "cv": {
+        "rmse_per_fold": [
+          11.5585,
+          11.6616,
+          11.414,
+          12.6406,
+          13.1544
+        ],
+        "rmse_mean": 12.08582106096227,
+        "rmse_std": 0.6868581237358267
+      },
+      "test": {
+        "rmse": 15.589786974009199,
+        "phm08_score": 629.1707820530264,
+        "mean_error": 2.7296866180673742,
+        "rmse_vs_capped_truth": 14.084031667130755,
+        "phm08_score_vs_capped_truth": 586.8749970585883
+      }
+    }
+  },
+  "selected_model": "hist_gradient_boosting",
+  "selection_rule": "lowest mean CV RMSE among models whose ONNX output matches scikit-learn within 0.0001",
+  "exported_model_parity": {
+    "rows_checked": 41316,
+    "max_abs_diff": 7.826331142268828e-06,
+    "tolerance": 0.0001
+  },
+  "summary": "Selected 'hist_gradient_boosting' by lowest mean CV RMSE among models that convert to ONNX within 0.0001. On the 100 test engines its RMSE is 14.53 cycles vs 45.07 for the mean baseline (67.8% lower) and 19.61 for the linear model (25.9% lower). Data is simulated (C-MAPSS turbofan); these numbers say nothing about real engines.",
+  "environment": {
+    "python": "3.11.9",
+    "platform": "macOS-27.3-arm64-arm-64bit",
+    "packages": {
+      "numpy": "2.4.6",
+      "pandas": "3.1.2",
+      "scikit-learn": "1.9.1",
+      "skl2onnx": "1.21.0",
+      "onnx": "1.24.0",
+      "onnxruntime": "1.32.0",
+      "matplotlib": "3.11.2"
+    }
+  }
+}

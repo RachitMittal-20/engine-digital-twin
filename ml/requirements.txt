@@ -1,0 +1,11 @@
+# Pinned versions for the ML pipeline (step 1). Installed into the repo-root .venv:
+#   python3 -m venv .venv && .venv/bin/pip install -r ml/requirements.txt
+# These exact versions are also recorded in ml/artifacts/metrics.json by train.py.
+numpy==2.4.6
+pandas==3.1.2
+scikit-learn==1.9.1
+skl2onnx==1.21.0
+onnx==1.24.0
+onnxruntime==1.32.0
+matplotlib==3.11.2
+pytest==9.2.0
