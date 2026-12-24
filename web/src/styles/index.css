@@ -3,7 +3,7 @@
  * 1. Tailwind v4 (CSS-first: no tailwind.config.js).
  * 2. The design tokens (tokens.css) exposed to Tailwind through @theme inline, so `bg-bg-0`, `text-ink-2`,
  *    `rounded-card`, `font-mono` etc. resolve to the token variables at run time.
- * 3. Base element styles, the page glow, focus rings, and four small utilities (glass, glass-raised, num, page-glow).
+ * 3. Base element styles, the page glow, focus rings, and five small utilities (glass, glass-raised, glass-stage, num, page-glow).
  */
 @import 'tailwindcss';
 @import './tokens.css';
@@ -152,6 +152,13 @@
   --glass-fill-top: var(--glass-fill-raised);
   --glass-fill-bottom: var(--glass-fill-raised);
   border-color: var(--glass-border-strong);
+}
+
+/* The 3D twin's stage: every glass surface inside it gets the denser scrim, so its text is AA even over white metal
+   (tokens.test.ts). Set once on the stage, inherited by the panels and controls on it. */
+@utility glass-stage {
+  --glass-scrim: var(--stage-scrim);
+  background-color: var(--stage);
 }
 
 /* Numbers: the monospace face with tabular figures and a slashed zero, so live values do not jitter as they change. */

@@ -302,3 +302,37 @@ Measured from one `npx vite build` (production build, Vite, no changes between b
 | Requests to `/api/maintenance` while the Maintenance page was open for the run (headless Chromium, one CSV click) | 1, from the click | throwaway script, not kept in the repo |
 
 The Engine page polls history every 2 s, so a 6-sensor page at the full 500-cycle window moves about 7.8 KB/s of JSON from the local API; this is arithmetic from the one read above, not a measured transfer rate. No frame-rate or load-time measurement was taken for the new pages.
+
+## 3D twin (step 9, 2026-12-24)
+
+Measured with a throwaway script (not kept in the repo) that drives headless Chrome 159 with GPU rendering (ANGLE on Metal) through playwright-core. Setup:
+- Mac with an Apple M1 (macOS arm64), on battery at 15%, load average 3.3 to 3.8. Production build from `vite preview`, talking to the API (`dotnet run -c Release`, Development) at 1x.
+- Viewport 1440 × 900, pixel ratio 2, so the canvas is 2272 × 1496 pixels.
+- Draw calls and triangles are counted by wrapping the WebGL 2 draw functions, so **every pass is included** (scene, outline, bloom, final). Each row is the mean over 4 s.
+- **Frame limit off** (`--disable-frame-rate-limit --disable-gpu-vsync`): this shows how fast the machine can draw the page, not what a screen shows.
+
+| State, frame limit off | Frames per second | p95 frame | Draw calls per frame | Triangles per frame |
+|---|---|---|---|---|
+| Idle, cutaway | 101.7 | 10.9 ms | 42 | 55,088 |
+| One part outlined | 100.2 | 17.7 ms | 67 | 110,154 |
+| Drawer open, part outlined | 76.6 | 20.1 ms | 67 | 110,155 |
+| Idle, closed casing | 85.3 | 17.9 ms | 42 | 57,814 |
+
+What this does and does not show:
+- The budget of ADR-0043 (60 fps, 150 draw calls, 150,000 triangles) is met on this machine **on average**. In three of the four states the slowest 5% of frames take longer than the 16.7 ms of a 60 fps frame, so an occasional dropped frame is possible.
+- One run per row. An earlier run the same day, before the materials were revised (ADR-0042) and at a load average of 2.1 to 2.5, gave 99.6, 108.9, 97.0 and 100.9 frames per second in the same order. Load and shaders both changed, so the difference cannot be put down to either.
+- **With the normal frame limit this session showed 30.1 fps, and an empty page showed 30.1.** The cap comes from the machine, not the page; the low battery is the likely reason, but that was not isolated. The canvas kept its full resolution, as `resolution.ts` intends. Earlier the same day the development overlay read 59 to 61 fps on this Mac. That is an overlay reading, not a formal run.
+- **No Intel or AMD GPU, and no Windows machine, was measured.** The M1's GPU is integrated, but strong.
+
+Bundle, from one `npx vite build`:
+
+| What | Size | gzip |
+|---|---|---|
+| three.js chunk, loaded only on `/twin` | 746.05 kB | 187.68 kB |
+| Twin page chunk (page, model, React Three Fiber, drei, effects), only on `/twin` | 418.40 kB | 135.08 kB |
+| App shell, now in two chunks (`index` and `GlassCard`) | 227.94 + 329.36 kB | 72.09 + 106.10 kB |
+| ECharts chunk | 582.76 kB | 196.69 kB |
+
+`r3f-perf` is not in the build: a search of `dist/` for it and for `stats-gl` finds nothing.
+
+Default engine (ADR-0044): the time the plan's first engine has left comes from 149 reads of `GET /api/fleet` over 705 ticks at 20x. The rejected 40-cycle rule was sampled 139 times over 885 ticks in the same way.

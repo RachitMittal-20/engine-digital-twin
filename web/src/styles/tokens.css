@@ -37,6 +37,11 @@
   --glass-highlight: rgb(255 255 255 / 0.08);      /* 1px inner top light (inset shadow) */
   --glass-shadow: 0 24px 48px -24px rgb(0 0 0 / 0.6);
 
+  /* The 3D stage (`glass-stage`, pages/TwinPage.tsx, ADR-0044): its backdrop, and the denser scrim that glass over it
+     uses, because lit metal can be nearly white behind a panel. */
+  --stage: #0c0a14;
+  --stage-scrim: rgb(12 9 22 / 0.93);
+
   /* ---- Text (AA checked) ---------------------------------------------------------------------------------- */
   --ink-1: #f5f3fb;   /* primary: titles, numbers        17.9:1 page, 10.2:1 worst glass, 7.7:1 bare under a glow */
   --ink-2: #c2bdd8;   /* secondary: labels, body          10.9:1 page,  6.2:1 worst glass, 4.7:1 bare under a glow */

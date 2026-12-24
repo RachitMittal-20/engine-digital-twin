@@ -1,4 +1,4 @@
-// The REST data of one open Engine page (ADR-0035), each piece on its own polling rhythm through usePolled:
+// The REST data of one open engine (ADR-0035), used by the Engine page and the 3D twin (step 9); each piece on its own polling rhythm through usePolled:
 //   detail   : GET /api/engines/{id}        every 2 s  (which sensors belong to which component, active anomalies)
 //   history  : GET /api/engines/{id}/history every 2 s  (the cycles in the TopBar range: RUL, true RUL and the sensors
 //              of the selected component, so the RUL chart and the sensor charts share one request)
@@ -6,8 +6,11 @@
 //              yet" or a restart heals itself)
 // `final` = the engine has left the fleet (ADR-0039): the server keeps answering with its final state, which cannot
 // change, so each piece is fetched once more (up to the last cycle) and polling stops.
+// `id` null = no engine to ask about (the twin page before the first snapshot, or an unknown id): nothing is requested.
+// The Engine page remounts per engine. The twin page does not (its WebGL canvas must survive), so after a switch the last
+// answer may still be for the previous engine: it checks `data.id`.
 // The live header and component bars do not use this: they read the SignalR snapshot (fleetStore), tick by tick.
-import { useCallback, useMemo } from 'react'
+import { useMemo } from 'react'
 import { getBaseline, getEngine, getHistory } from '../../api/client'
 import type { EngineBaseline, EngineDetail, EngineHistory, SensorId } from '../../api/types'
 import { usePolled, type Polled } from '../../lib/usePolled'
@@ -22,16 +25,16 @@ export interface EngineData {
   baseline: Polled<EngineBaseline>
 }
 
-export function useEngineData(id: number, sensors: readonly SensorId[], last: number, final: boolean): EngineData {
+export function useEngineData(id: number | null, sensors: readonly SensorId[], last: number, final: boolean): EngineData {
   const sensorKey = sensors.join(',') // a stable dependency: the array itself is new on every render
   const sensorList = useMemo(() => (sensorKey ? (sensorKey.split(',') as SensorId[]) : []), [sensorKey])
 
-  const detail = usePolled(useCallback((signal: AbortSignal) => getEngine(id, signal), [id]), DATA_REFRESH_MS, final)
+  const detail = usePolled(useMemo(() => (id === null ? null : (signal: AbortSignal) => getEngine(id, signal)), [id]), DATA_REFRESH_MS, final)
   const history = usePolled(
-    useCallback((signal: AbortSignal) => getHistory(id, { sensors: sensorList, last }, signal), [id, sensorList, last]),
+    useMemo(() => (id === null ? null : (signal: AbortSignal) => getHistory(id, { sensors: sensorList, last }, signal)), [id, sensorList, last]),
     DATA_REFRESH_MS,
     final,
   )
-  const baseline = usePolled(useCallback((signal: AbortSignal) => getBaseline(id, signal), [id]), BASELINE_REFRESH_MS, final)
+  const baseline = usePolled(useMemo(() => (id === null ? null : (signal: AbortSignal) => getBaseline(id, signal)), [id]), BASELINE_REFRESH_MS, final)
   return { detail, history, baseline }
 }

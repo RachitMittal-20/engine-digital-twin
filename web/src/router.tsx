@@ -1,7 +1,7 @@
 // Routes of the single-page app. AppShell frames every page; sections not built yet use PlaceholderPage with the
-// sentence of what they will hold. Overview and Fleet (step 7), Engine and Maintenance (step 8) and /styleguide (step 6) load on
-// demand (route `lazy`), so ECharts and the page code are not in the shell's first download.
-import { Activity, FileText, Settings } from 'lucide-react'
+// sentence of what they will hold. Overview and Fleet (step 7), Engine and Maintenance (step 8), the 3D twin (step 9) and /styleguide
+// (step 6) load on demand (route `lazy`), so ECharts, three.js and the page code are not in the shell's first download.
+import { FileText, Settings } from 'lucide-react'
 import { createBrowserRouter } from 'react-router'
 import { AppShell } from './components/AppShell'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -37,9 +37,10 @@ export const router = createBrowserRouter([
       },
       {
         path: 'twin',
-        element: (
-          <PlaceholderPage title="Digital twin" icon={Activity} coming="A 3D engine whose parts glow by their indicative health, with an x-ray view of the inner stages." />
-        ),
+        lazy: async () => {
+          const { TwinPage } = await import('./pages/TwinPage')
+          return { Component: TwinPage }
+        },
       },
       {
         path: 'maintenance',

@@ -1,4 +1,4 @@
-// Guided troubleshooting on the Engine page (step 8, ADR-0037). The server walks a decision tree for one component
+// Guided troubleshooting on the Engine page (step 8, ADR-0037) and in the 3D twin's drawer (step 9, `embedded`). The server walks a decision tree for one component
 // (GET /api/troubleshoot/{engine}/{component}), answers every step the engine's live sensors can answer and stops at the
 // first one only a technician can answer; POST .../answer continues until a recommended action. This panel shows that:
 // answered steps with their evidence, the one open step with Yes / No, and the outcome. State is lib/troubleshoot.ts.
@@ -6,6 +6,8 @@
 // procedure: the server's disclaimer is shown with every session.
 // `final` = the engine left the fleet (ADR-0039). An open walk goes on, because the server froze its facts at the start; a
 // new one cannot start, so Start and the component choice go away and the panel says why.
+// `embedded` = inside a drawer that already is a glass surface and already names the part: no card, no component choice.
+// `autoStart` begins the walk at once, for a button elsewhere that says "Start troubleshooting".
 import { Activity, Check, Eye, Play, RotateCcw, Search, User, Wrench, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useReducer, useRef } from 'react'
 import { answerTroubleshooting, startTroubleshooting } from '../../api/client'
@@ -31,14 +33,22 @@ export interface TroubleshootPanelProps {
   onComponentChange: (id: ComponentId) => void
   info: ComponentsInfo | null
   final: boolean
+  embedded?: boolean
+  autoStart?: boolean
 }
 
-export function TroubleshootPanel({ engineId, component, onComponentChange, info, final }: TroubleshootPanelProps) {
+export function TroubleshootPanel({ engineId, component, onComponentChange, info, final, embedded = false, autoStart = false }: TroubleshootPanelProps) {
   const [state, dispatch] = useReducer(troubleshootReducer, initialTroubleshoot)
   const runs = useRef(0) // makes every start a new walk, so an answer for an older one is dropped by the reducer
 
-  // A walk belongs to one engine and one component: changing either abandons it.
-  useEffect(() => dispatch({ type: 'reset' }), [engineId, component])
+  // A walk belongs to one engine and one component: changing either abandons it. In development StrictMode runs this
+  // twice, so an autoStart asks the server twice; the first answer is dropped by its key.
+  useEffect(() => {
+    dispatch({ type: 'reset' })
+    if (autoStart && !final) void start()
+    // Only a new engine or part restarts the walk: a new `start` on every render, or the engine leaving, must not.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [engineId, component])
 
   const options: SelectOption<ComponentId>[] = (info?.components ?? FALLBACK_IDS.map((id) => ({ id, name: id }))).map((c) => ({ value: c.id, label: c.name }))
   const { session } = state
@@ -66,19 +76,22 @@ export function TroubleshootPanel({ engineId, component, onComponentChange, info
 
   const busy = state.phase === 'starting' || state.phase === 'answering'
 
+  const Surface = embedded ? 'div' : GlassCard
   return (
-    <GlassCard className="flex flex-col gap-4">
+    <Surface className="flex flex-col gap-4">
       <SectionHeader
         title="Guided troubleshooting"
         description={
           final
             ? 'This engine has left the fleet. A walk that was already started can be finished; a new one needs a running engine.'
-            : 'Pick a component. Steps the live sensor data can answer are answered for you; the rest are yours.'
+            : embedded
+              ? 'Steps the live sensor data can answer are answered for you; the rest are yours.'
+              : 'Pick a component. Steps the live sensor data can answer are answered for you; the rest are yours.'
         }
         actions={
           !final && (
             <>
-              <Select label="Component" options={options} value={component} onChange={onComponentChange} />
+              {!embedded && <Select label="Component" options={options} value={component} onChange={onComponentChange} />}
               <Button variant="primary" icon={session ? RotateCcw : Play} onClick={() => void start()} disabled={busy}>
                 {session ? 'Start again' : 'Start'}
               </Button>
@@ -138,7 +151,7 @@ export function TroubleshootPanel({ engineId, component, onComponentChange, info
           <p className="text-caption text-ink-3">{session.disclaimer}</p>
         </div>
       )}
-    </GlassCard>
+    </Surface>
   )
 }
 

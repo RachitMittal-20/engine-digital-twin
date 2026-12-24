@@ -10,7 +10,7 @@ The style follows the reference screenshots in `docs/design-reference/` (ADR-000
 2. **Status is never colour alone.** Every status has an icon and a word as well as its colour (`StatusPill`, badges with an accessible label, `DeltaPill` with an arrow and a sign).
 3. **Numbers are set in a monospace face with tabular figures.** Live values change every tick, and with fixed-width digits they do not shift sideways as they update. The mono face also makes figures read like instrument readouts, which suits a monitoring tool.
 4. **One signature element.** The `RadialGauge` is drawn as a compressor stage seen end-on: swept blades light up to the value. Everything around it stays plain.
-5. **Motion answers the user, or a change in the data.** The nav pill and segmented controls slide when you choose something. Live figures count to each new value (`AnimatedNumber`), and cards fade in once when a page first renders (`FadeIn`). Nothing loops on its own except the live dot. Under `prefers-reduced-motion` everything is instant: a CSS reset, `MotionConfig reducedMotion="user"` and `useReducedMotion()` in the components (ADR-0032). ECharts animation is off for everyone: the charts redraw every tick, and its draw-in animation would replay on each one.
+5. **Motion answers the user, or a change in the data.** The nav pill and segmented controls slide when you choose something. Live figures count to each new value (`AnimatedNumber`), and cards fade in once when a page first renders (`FadeIn`). Nothing loops on its own except the live dot and the rotors on the 3D twin, which turn at the engine's simulated shaft speeds, slowed 400 times. Under `prefers-reduced-motion` everything is instant: a CSS reset, `MotionConfig reducedMotion="user"` and `useReducedMotion()` in the components (ADR-0032). ECharts animation is off for everyone: the charts redraw every tick, and its draw-in animation would replay on each one.
 6. **Nothing shifts as data arrives.** Skeletons have the final shape, charts have a fixed height, strips keep empty slots, and hover detail goes into a fixed readout line, not a tooltip that pushes content.
 
 ## Tokens
@@ -32,6 +32,8 @@ The style follows the reference screenshots in `docs/design-reference/` (ADR-000
 | `--glass-border` / `--glass-border-strong` | white at 9% / 16% | 1px card edge; focused or active edge |
 | `--glass-edge-top` / `--glass-edge-mid` | white at 24% / 6% | The light gradient border: brightest along the top edge, gone by 80% of the height |
 | `--glass-highlight` | white at 8% | 1px inset light just inside the top edge |
+| `--stage` | `#0c0a14` | Backdrop of the 3D stage on `/twin` |
+| `--stage-scrim` | `rgb(12 9 22 / 0.93)` | Replaces `--glass-scrim` inside `glass-stage`: the panels there lie over bright moving metal, not over the page |
 
 The glows are drawn by the `page-glow` utility. Each fades through a 40% stop at 35% of its radius, so it has a bright core and a long, soft tail. The `glass` utility paints, bottom to top: the scrim, the tint, the white fill, then the gradient border (a masked `::before`).
 
@@ -42,6 +44,7 @@ The glows are drawn by the `page-glow` utility. Each fades through a 40% stop at
 Contrast was computed by `web/src/lib/tokens.test.ts`, which reads `tokens.css` and fails the build if a text token drops below 4.5:1. It checks three backgrounds:
 - **Page:** plain `--bg-0`.
 - **Worst glass:** the glass layers (scrim, tints, and the brightest fill, white at 8.5%) over each glow at its peak. The teal glow is the worst one, because teal is the brightest of the three. With no blur, this composite is exactly what the browser draws.
+- **Stage glass (`glass-stage`):** the denser scrim over pure white, the brightest thing the 3D engine can put behind a panel. All three inks must pass (ADR-0044).
 - **Bare page under a glow:** each glow at its peak with no card in between. Only `--ink-1` and `--ink-2` are allowed there. That covers the TopBar title and subtitle, and page-section titles and descriptions (`SectionHeader` at level 2 uses `--ink-2` for its description for this reason).
 
 | Token | Value | Use | On page | On worst glass | Bare, under a glow |
@@ -154,7 +157,7 @@ Each component is in its own file in `web/src/components/`. A comment at the top
 | `TimeRangePill` | 50 cycles / 200 cycles / All, built on `SegmentedControl`. Persisted in localStorage. |
 | `Select` | A native `<select>` in glass, with a real `<label>` and a chevron. Used for the Fleet part filter. |
 | `LiveIndicator` | Connection state: Live (with speed), Stale (no snapshot for 3 tick intervals), Connecting, Reconnecting, or Offline with a retry countdown. Changes are announced in a polite live region. |
-| `GlassCard` | The glass surface: scrim, tint, fill and gradient top edge, no blur. Padding sizes `sm` / `md` / `lg`; `raised` for selected items (`glass-raised`, which brightens the fill and keeps the scrim). |
+| `GlassCard` | The glass surface: scrim, tint, fill and gradient top edge, no blur. On the twin's stage it picks up the denser scrim by itself. Padding sizes `sm` / `md` / `lg`; `raised` for selected items (`glass-raised`, which brightens the fill and keeps the scrim). |
 | `KpiCard` | Icon tile, label, delta pill, figure (a string or an `AnimatedNumber`) and unit, sparkline, caption. |
 | `StatTile` | A labelled figure (`dt` / `dd`) inside a card, with an optional unit and caption. Used by the model card. |
 | `AnimatedNumber` | A live number that counts to each new value in 450 ms, from wherever it is. Frames are written to the DOM, not React state (ADR-0033). A screen-reader copy holds the final value. Instant under reduced motion. |
@@ -191,6 +194,15 @@ Each component is in its own file in `web/src/components/`. A comment at the top
 - **Engine (`/engines/:id`):**
   - Header card, RUL over cycles (8) beside the component bars (4), sensor small multiples, guided troubleshooting.
   - When the engine is serviced out while the page is open (ADR-0039), a banner sticks to the top with a link to the replacement, and the cards freeze with a "Final state" tag. Only an id never seen in the session gets the "not in the fleet" card.
+- **Digital twin (`/twin?engine=id`):**
+  - One dark stage (`glass-stage`) that fills the height, with the 3D engine on it. Floating panels: engine select and casing toggle top left, component list left, drawer right, status strip bottom. Below lg they stack under the engine.
+  - Every part is bare brushed metal. Healthy parts add no light; Watch and Critical parts glow from inside in their status colour, brighter as health falls, and derived parts at half strength (ADR-0042). Never tint the metal itself, and keep the stage lights close to white. The list, tooltip and drawer always say the status in words, and the list tags each part "root cause" or "derived".
+  - Outline: white for a root-cause candidate, violet for a derived part.
+  - The drawer holds the same troubleshooting stepper as the Engine page (`TroubleshootPanel` with `embedded`). Focus moves into it, and Esc returns focus to the part's button in the list.
+  - The canvas is hidden from screen readers: the component list is its keyboard and screen-reader equivalent.
+  - Under reduced motion the rotors stand still and changes are instant.
+  - Without `?engine=` it opens on the most urgent engine of the maintenance plan (ADR-0044).
+  - A serviced engine keeps its final state under the same banner as the Engine page.
 - **Maintenance (`/maintenance`):**
   - Upcoming services by day (5) beside services due per day, stacked by priority (7). The full plan table below, with CSV export in the TopBar.
 - Every link opens its page at the top. Back returns to the previous scroll position.

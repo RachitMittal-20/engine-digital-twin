@@ -72,6 +72,12 @@ describe('text tokens meet WCAG AA (4.5:1)', () => {
     for (const glow of GLOWS) expect(contrast(ink, underGlow(glow)), `${name} under ${glow}`).toBeGreaterThanOrEqual(4.5)
   })
 
+  it.each(TEXT_TOKENS)('%s on glass over the 3D stage, with pure white metal behind it', (name) => {
+    // The twin's panels lie over a moving render, so the worst backdrop is white (glass-stage, ADR-0044).
+    const panel = [rgba(token('--stage-scrim')), rgba(token('--glass-tint-violet')), rgba(token('--glass-tint-teal')), { rgb: [255, 255, 255] as Rgb, alpha: rgba(token('--glass-fill-raised')).alpha }].reduce(over, [255, 255, 255] as Rgb)
+    expect(contrast(hex(token(name)), panel)).toBeGreaterThanOrEqual(4.5)
+  })
+
   it('heat-map cell labels on every step of the ramp (HeatGrid, ADR-0031)', () => {
     // Cells are opaque fills, so the label is checked against the step itself: light ink on 0-3, dark ink on 4.
     const light = hex(token('--ink-1'))

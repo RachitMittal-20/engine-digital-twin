@@ -2,7 +2,7 @@
 // `glass` utility in styles/index.css, tokens in tokens.css). No backdrop blur since ADR-0033: it was invisible over
 // the smooth glows and cost most of the frame budget on live pages. Every card-like block (KpiCard, chart cards,
 // tables) sits in one.
-import type { ElementType, HTMLAttributes, ReactNode } from 'react'
+import type { ElementType, HTMLAttributes, ReactNode, Ref } from 'react'
 import { cn } from '../lib/cn'
 
 type Padding = 'none' | 'sm' | 'md' | 'lg'
@@ -20,6 +20,8 @@ export interface GlassCardProps extends HTMLAttributes<HTMLElement> {
   padding?: Padding
   /** Lifts the card one step (selected items): brighter fill and edge via `glass-raised`, scrim kept for contrast. */
   raised?: boolean
+  /** The element itself, e.g. to move focus into it (the twin's drawer, step 9). Travels in `rest`. */
+  ref?: Ref<HTMLElement>
   children?: ReactNode
 }
 

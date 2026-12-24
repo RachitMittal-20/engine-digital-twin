@@ -23,9 +23,20 @@ export default defineConfig({
     },
   },
   build: {
-    // Measured chunks (docs/performance.md): app ~550 kB and the ECharts chunk ~590 kB before gzip. The default 500 kB
-    // warning would fire on every build; 700 kB keeps it meaningful for real regressions.
-    chunkSizeWarningLimit: 700,
+    // Measured chunks (docs/performance.md): three.js 746 kB and ECharts ~583 kB before gzip, both loaded only by the pages
+    // that need them. React Three Fiber registers all of three.js, so it cannot be cut down further. 800 kB is just above
+    // it, which keeps the warning meaningful for real regressions.
+    chunkSizeWarningLimit: 800,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // Without this the twin page is one 1.16 MB chunk. With three.js on its own both parts are smaller, and
+          // a change to our page does not make browsers fetch three.js again. Only /twin loads either (router.tsx).
+          includeDependenciesRecursively: false,
+          groups: [{ name: 'three', test: /node_modules\/three\// }],
+        },
+      },
+    },
   },
   test: {
     environment: 'node',          // the tested modules are pure functions; no DOM needed

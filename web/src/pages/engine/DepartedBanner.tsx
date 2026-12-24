@@ -1,4 +1,4 @@
-// What the Engine page adds when its engine leaves the fleet while the page is open (ADR-0039): the banner that says so
+// What the Engine page and the 3D twin (step 9) add when their engine leaves the fleet while the page is open (ADR-0039): the banner that says so
 // and links to the replacement, and the "Final state" tag on every frozen card.
 // The banner sticks to the top of the window, because the person may be far down the page in a troubleshooting walk. It
 // has an opaque fill: glass has no blur (ADR-0033), so text scrolling under it would show through.
@@ -6,7 +6,13 @@ import { ArrowRight, Boxes, Snowflake, Wrench } from 'lucide-react'
 import { Button } from '../../components/Button'
 import type { Departure } from '../../state/departures'
 
-export function DepartedBanner({ departure }: { departure: Departure }) {
+export interface DepartedBannerProps {
+  departure: Departure
+  /** Where the replacement opens: its Engine page by default, the twin passes its own address. */
+  hrefFor?: (engineId: number) => string
+}
+
+export function DepartedBanner({ departure, hrefFor = (id) => `/engines/${id}` }: DepartedBannerProps) {
   const { engine, event } = departure
   return (
     <div
@@ -29,7 +35,7 @@ export function DepartedBanner({ departure }: { departure: Departure }) {
         </div>
       </div>
       {event ? (
-        <Button to={`/engines/${event.replacedBy}`} icon={ArrowRight} variant="primary">
+        <Button to={hrefFor(event.replacedBy)} icon={ArrowRight} variant="primary">
           {`Open engine ${event.replacedBy}`}
         </Button>
       ) : (
