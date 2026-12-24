@@ -339,15 +339,76 @@ Default engine (ADR-0044): the time the plan's first engine has left comes from 
 
 ## Default engine of the twin (ADR-0045, 2026-12-24)
 
-Which engine each rule would open the twin on, and how long that engine stays. A throwaway script (not kept in the repo) read `GET /api/fleet` every 0.1 s for 75 s from a freshly started API (built in Release) at 20x, and saved every tick it saw: **522 ticks between tick 1 and tick 1,272**. The rules were then applied to the same saved ticks. FD003 test set, default options, one run. "Cycles left" is `totalCycles - cycle`; a cycle is 750 ms at 1x.
+Which engine each rule would open the twin on, and how long that engine stays. A throwaway script (not kept in the repo) started a fresh API (built in Release), set it to 20x and read `GET /api/fleet` for 75 s, saving every tick. The rules were then applied to the same saved ticks. FD003 test set, default options, one run: **all 1,899 ticks from 0 to 1,898**. "Cycles left" is `totalCycles - cycle`; a cycle is 750 ms at 1x. "Nothing glows" means that the Fan and the HPC are both Healthy.
 
-| Rule | Cycles left, p10 / median / p90 | Healthy engine chosen | Under 60 left | Under 27 left (20 s at 1x) |
+| Rule | Cycles left, p10 / median / p90 | Nothing glows | Overall status Healthy | Under 60 left | Under 27 left (20 s at 1x) |
+|---|---|---|---|---|---|
+| Plain highest priority (ADR-0044) | 1 / 5 / 15 | 4.5% | 0% | 100% | 100% |
+| At least 60, else plain | 3 / 65 / 84 | 51.3% | 46.1% | 29.1% | 29.1% |
+| At least 40, else plain | 41 / 49 / 72 | 41.3% | 26.1% | 76.1% | 2.1% |
+| At least 30, else plain | 31 / 38 / 56 | 32.3% | 6.7% | 92.2% | 0% |
+| At least 20, else plain | 20 / 26 / 39 | 19.7% | 0.1% | 99.6% | 52.8% |
+| Overall status not Healthy, 60, else longest (first version) | 31 / 48 / 73 | 28.7% | 0% | 75.2% | 2.6% |
+| **Fan or HPC not Healthy, 60, else longest (shipped)** | 27 / 46 / 71 | 0% | 14.3% | 79.0% | 8.6% |
+| Both conditions, 60, else longest | 24 / 44 / 70 | 0% | 0% | 79.8% | 12.8% |
+
+- In the first 101 ticks, the part a demo sees after a fresh start, the shipped rule had 27 / 43 / 61 cycles left and 9.9% of its picks under 27.
+- An earlier run on the same day sampled 522 of the first 1,272 ticks. For the rules it covered, the new run gives nearly the same figures over the same range (first version: 31 / 47 / 75 then, 31 / 48 / 74 now).
+
+## X-ray lens and pull-back reveal (step 10, 2026-12-24)
+
+Throwaway scripts (not kept in the repo) with the setup of "3D twin (step 9)" above: headless Chrome with GPU rendering on the same Apple M1, production build from `vite preview`, API at 1x, 1440 × 900 at pixel ratio 2 (canvas 2272 × 1496). This time on mains power (battery at 8%, charging), load average 2.5 to 3.9. Draw calls and triangles include every pass.
+
+**Normal frame limit, what a viewer sees.** An empty page ran at 60.0 fps. "Late" is a frame of more than 20 ms.
+
+| State | Frames per second | Late frames | Draw calls | Triangles |
 |---|---|---|---|---|
-| Plain highest rank (ADR-0044) | 1 / 5 / 14 | 0% | 100% | 100% |
-| At least 60, else plain | 3 / 65 / 84 | 49% | 29% | 29% |
-| At least 40, else plain | 41 / 49 / 70 | 29% | 78% | 2% |
-| At least 30, else plain | 31 / 38 / 55 | 7% | 93% | 0% |
-| At least 20, else plain | 21 / 26 / 39 | 0% | 100% | 54% |
-| **Not Healthy with 60, else the longest-staying not Healthy, else plain (shipped)** | 31 / 47 / 75 | 0% | 77% | 3% |
+| X-ray, lens closed (2 × 2 s) | 60, 60 | 0 of 238 | 43 | 57,819 |
+| X-ray, lens still over the casing (2 × 2 s) | 60, 60 | 0 of 239 | 43 | 57,823 |
+| X-ray, lens still, a part outlined (2 × 2 s) | 60, 60 | 0 of 238 | 68 | 115,612 |
+| X-ray, lens moving, parts outlined (2 × 2 s) | 60, 60 | 0 of 238 | 77 | 115,689 |
 
-Only 44 of these ticks fall in the first 100, the part a demo sees after a fresh start. There the rule "at least 60, else plain" had a median of 17 cycles left, chose a Healthy engine in 34% of ticks and had to fall back in 55%. With so few samples these are rough figures. The shipped rule was not evaluated separately for that part.
+The intro, from the first visible picture to the end of the shot (4.1 s), one fresh browser per run:
+
+| Start | Runs | Frames per second | Late frames |
+|---|---|---|---|
+| HPC | 4 | 60, 60, 60, 60 | 0 of 984 |
+| Fan | 2 | 59.8, 60 | 1 of 491 (33.4 ms) |
+
+The `r3f-perf` overlay of the development build read 60 fps in both states checked: lens closed (41 calls, 57,805 triangles) and lens on the HPC (66 calls, 115,594 triangles). It showed 0.000 ms of GPU time, so it could not measure that here.
+
+**Frame limit off, how much room is left.** Each figure is one 2 s sample. The states of each table were measured in turn, round by round.
+
+| State | Frames per second, by round | p95 frame (ms), by round |
+|---|---|---|
+| X-ray, lens closed | 98.5, 115.2, 114.6, 114.9 | 12.1, 24.6, 18.3, 26.2 |
+| X-ray, lens still over the casing | 98.5, 102.2, 101.6, 101.5 | 25.0, 25.3, 12.2, 25.6 |
+| X-ray, lens still, a part outlined | 153.5, 84.2, 81.7, 83.1 | 11.6, 27.0, 27.1, 26.9 |
+| X-ray, lens moving, parts outlined | 81.6, 82.2, 83.9, 82.5 | 27.2, 27.1, 27.0, 26.5 |
+
+| State (a later run) | Frames per second, by round | p95 frame (ms), by round |
+|---|---|---|
+| Faded | 96.3, 100.3, 100.1 | 12.7, 16.4, 16.8 |
+| Faded, pointer moving, parts outlined | 73.3, 60.9, 64.3 | 12.9, 31.6, 30.8 |
+| Cutaway | 103.8, 103.7, 104.2 | 16.0, 11.4, 25.2 |
+
+**After the owner's review** the outline was clipped to what can be seen and the idle sweep was added. These were measured with the frame limit off only: the Mac was on battery at 13%, and with the normal limit an empty page ran at 30.0 fps. Load average 4.6 to 5.4. The 60 fps figures above are from before this change.
+
+| State (battery, frame limit off) | Frames per second, by sample | Draw calls | Triangles |
+|---|---|---|---|
+| Idle sweep, nothing outlined | 156.6, 69.6 | 42 | 57,817 |
+| X-ray, lens closed | 74.9, 169.4, 88.4 | 43 | 57,820 |
+| X-ray, lens still, a part outlined | 116.2, 77.4, 74.7 | 64 | 96,105 |
+| X-ray, lens moving, parts outlined | 40.6, 71.5, 67.6 | 76 | 96,173 |
+| Faded, pointer moving, parts outlined | 33.6, 58.1, 63.1 | 76 | 93,759 |
+
+What this does and does not show:
+- On this machine on mains power both effects stay at 60 fps, and within the budget of ADR-0043 for draw calls (150) and triangles (150,000).
+- The lens itself costs about a tenth of the frame rate and no draw call. Most of the cost while pointing at a part is the outline, which was there before.
+- Faded is **not** cheaper than the lens. With a part outlined it was the slowest state, with a mean just above 60 fps.
+- With the limit off, the p95 values jump between about 12 and 27 ms from round to round. They are not stable enough to compare states.
+- Not used above: a first run with the limit off gave 48.8 fps for the still lens; the four later rounds did not repeat it. With the limit off the intro also had one stall of about 1.9 s in every run. With the normal limit it never appeared, so the intro is only quoted from there. With a second twin page open in the same browser the intro ran at 38 to 39 fps.
+- On battery the samples scatter too much to compare states, and two samples with a moving pointer fell well below 60 fps. The clipped outline draws about 19,500 triangles less than before, because the casing is left out of its depth pass. Whether it is also faster was not shown.
+- **No Intel or AMD GPU, and no Windows machine, was measured.**
+
+Bundle, from one `npx vite build`: the twin page chunk is 430.36 kB (139.61 kB gzip), 11.9 kB more than after step 9. The three.js chunk is unchanged at 746.05 kB. `r3f-perf` and `stats-gl` are not in `dist/`.

@@ -1,7 +1,7 @@
 # ADR-0044: How the twin opens and is read: cutaway casing, hit volumes, slowed rotors, default engine
 
 - **Date:** 2026-12-24
-- **Status:** Superseded by ADR-0045 (in part: the default engine, and what happens when it leaves)
+- **Status:** Superseded by ADR-0045 (in part: the default engine, and what happens when it leaves) and by ADR-0048 (in part: the casing views)
 
 ## Context
 Several choices decide whether a person can read the engine without instructions. A closed nacelle hides five of the seven parts, and the X-ray lens only comes in step 10. Blades are thin and moving, so they are hard to point at. At real shaft speed they would strobe. Panels float over bright metal, and ADR-0033 rules out blur. Replay engines leave the fleet often: 276 swaps in 500 ticks (`docs/performance.md`).

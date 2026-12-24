@@ -10,7 +10,7 @@ The style follows the reference screenshots in `docs/design-reference/` (ADR-000
 2. **Status is never colour alone.** Every status has an icon and a word as well as its colour (`StatusPill`, badges with an accessible label, `DeltaPill` with an arrow and a sign).
 3. **Numbers are set in a monospace face with tabular figures.** Live values change every tick, and with fixed-width digits they do not shift sideways as they update. The mono face also makes figures read like instrument readouts, which suits a monitoring tool.
 4. **One signature element.** The `RadialGauge` is drawn as a compressor stage seen end-on: swept blades light up to the value. Everything around it stays plain.
-5. **Motion answers the user, or a change in the data.** The nav pill and segmented controls slide when you choose something. Live figures count to each new value (`AnimatedNumber`), and cards fade in once when a page first renders (`FadeIn`). Nothing loops on its own except the live dot and the rotors on the 3D twin, which turn at the engine's simulated shaft speeds, slowed 400 times. Under `prefers-reduced-motion` everything is instant: a CSS reset, `MotionConfig reducedMotion="user"` and `useReducedMotion()` in the components (ADR-0032). ECharts animation is off for everyone: the charts redraw every tick, and its draw-in animation would replay on each one.
+5. **Motion answers the user, or a change in the data.** The nav pill and segmented controls slide when you choose something. Live figures count to each new value (`AnimatedNumber`), and cards fade in once when a page first renders (`FadeIn`). Nothing loops on its own except the live dot and the rotors on the 3D twin, which turn at the engine's simulated shaft speeds, slowed 400 times. Two exceptions, both on the twin: its opening shot, once per browser session and with a Skip button (ADR-0047), and one sweep of the X-ray lens that ends at the first pointer movement (ADR-0048). Under `prefers-reduced-motion` everything is instant: a CSS reset, `MotionConfig reducedMotion="user"` and `useReducedMotion()` in the components (ADR-0032). ECharts animation is off for everyone: the charts redraw every tick, and its draw-in animation would replay on each one.
 6. **Nothing shifts as data arrives.** Skeletons have the final shape, charts have a fixed height, strips keep empty slots, and hover detail goes into a fixed readout line, not a tooltip that pushes content.
 
 ## Tokens
@@ -195,14 +195,15 @@ Each component is in its own file in `web/src/components/`. A comment at the top
   - Header card, RUL over cycles (8) beside the component bars (4), sensor small multiples, guided troubleshooting.
   - When the engine is serviced out while the page is open (ADR-0039), a banner sticks to the top with a link to the replacement, and the cards freeze with a "Final state" tag. Only an id never seen in the session gets the "not in the fleet" card.
 - **Digital twin (`/twin?engine=id`):**
-  - One dark stage (`glass-stage`) that fills the height, with the 3D engine on it. Floating panels: engine select and casing toggle top left, component list left, drawer right, status strip bottom. Below lg they stack under the engine.
+  - One dark stage (`glass-stage`) that fills the height, with the 3D engine on it. Floating panels: engine select and casing view top left, component list left, drawer right, status strip bottom. Below lg they stack under the engine.
   - Every part is bare brushed metal. Healthy parts add no light; Watch and Critical parts glow from inside in their status colour, brighter as health falls, and derived parts at half strength (ADR-0042). Never tint the metal itself, and keep the stage lights close to white. The list, tooltip and drawer always say the status in words, and the list tags each part "root cause" or "derived".
-  - Outline: white for a root-cause candidate, violet for a derived part.
+  - Outline: white for a root-cause candidate, violet for a derived part. Only where the part can be seen, and in X-ray only inside the lens; never over closed casing.
+  - Casing views (ADR-0048): X-ray, a lens that follows the pointer (first choice) and until then sweeps the engine once and settles on the worse root-cause part; Faded, the whole casing at 15%; Cutaway. The rim of the lens is `--accent-violet-ink`, never a status colour. Nothing may cover the lens: the tooltip stands beside it, or above it on a narrow stage. On touch screens one finger moves the lens and two turn the engine.
+  - Opening shot (ADR-0047): starts at the worse root-cause part. Sidebar, top bar and panels are hidden and `inert`, then fade in over 700 ms (`chromeFade`).
   - The drawer holds the same troubleshooting stepper as the Engine page (`TroubleshootPanel` with `embedded`). Focus moves into it, and Esc returns focus to the part's button in the list.
   - The canvas is hidden from screen readers: the component list is its keyboard and screen-reader equivalent.
-  - Under reduced motion the rotors stand still and changes are instant.
-  - Without `?engine=` it opens on the most urgent engine of the maintenance plan (ADR-0044).
-  - A serviced engine keeps its final state under the same banner as the Engine page.
+  - Under reduced motion the rotors stand still, changes are instant, there is no opening shot, and the casing opens Faded.
+  - Without `?engine=`, or with one that is not in the fleet, it opens on an engine with a glowing root-cause part that stays a while; an outdated link also gets a 4 s notice. 4 s after a service it moves on to the next one, with the Engine page's banner floating over the stage meanwhile (ADR-0045).
 - **Maintenance (`/maintenance`):**
   - Upcoming services by day (5) beside services due per day, stacked by priority (7). The full plan table below, with CSV export in the TopBar.
 - Every link opens its page at the top. Back returns to the previous scroll position.

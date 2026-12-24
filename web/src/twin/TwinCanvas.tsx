@@ -3,37 +3,41 @@
 // Budget and measurements: ADR-0043 and docs/performance.md. No asset is downloaded: the environment is drawn from
 // Lightformers, because drei's presets fetch HDR files and the packaged demo must run offline (ADR-0001).
 import { Environment, Lightformer, OrbitControls, PerformanceMonitor } from '@react-three/drei'
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Bloom, EffectComposer, Outline, ToneMapping } from '@react-three/postprocessing'
+import { Canvas } from '@react-three/fiber'
+import { Bloom, EffectComposer, ToneMapping } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
-import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Color, type Mesh, type PerspectiveCamera } from 'three'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { Color, TOUCH, type Mesh } from 'three'
 import type { ComponentId } from '../api/types'
 import { cssVar } from '../lib/cssVar'
-import { EngineModel, type EngineModelProps } from './EngineModel'
-import { DRAWER_WIDTH, LIST_WIDTH } from './engineLayout'
+import { CameraRig, MAX_DISTANCE } from './CameraRig'
+import { EngineModel, type EngineMeshes, type EngineModelProps } from './EngineModel'
+import { PartOutline } from './PartOutline'
+import { HOME_DIR, HOME_FOV, HOME_NEAR, type IntroPart, type IntroPhase } from './intro'
+import { createLens } from './lensShader'
 import { onSlow, startResolution } from './resolution'
 
 const PerfOverlay = import.meta.env.DEV ? lazy(() => import('./PerfOverlay')) : null
 
-export interface TwinCanvasProps extends Omit<EngineModelProps, 'onMeshes'> {
+export interface TwinCanvasProps extends Omit<EngineModelProps, 'onMeshes' | 'openingRef' | 'lens'> {
   /** The part to outline: hovered, focused in the list, or open in the drawer. */
   outlined: ComponentId | null
   /** The drawer covers the right of the stage: the engine moves over to stay in view. */
   drawerOpen: boolean
   /** The panels float over the stage (lg) instead of stacking below it. */
   wide: boolean
+  /** The opening shot: its phase, the part it starts at, and how the camera reports progress (ADR-0047). */
+  phase: IntroPhase
+  start: IntroPart | null
+  onPhase: (phase: IntroPhase) => void
+  /** The machine is too slow even at the lowest sharpness (resolution.ts). */
+  onSlowMachine: () => void
 }
 
 const NOTHING: Mesh[] = []
-const MAX_DISTANCE = 13
-
-/** With the drawer open the engine is drawn smaller, so it fits between the list and the drawer. */
-const DRAWER_ZOOM = 0.8
-/** Width the engine needs in the picture, in model units: its length plus a margin. */
-const ENGINE_SPAN = 6.4
-/** Never closer than this at the start, so the nacelle clears the toolbar and the strip. */
-const MIN_FIT = 7.3
+/** With the lens one finger moves it and two turn and zoom the engine; otherwise one finger turns it (ADR-0048). */
+const LENS_TOUCHES = { ONE: undefined, TWO: TOUCH.DOLLY_ROTATE }
+const ORBIT_TOUCHES = { ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_ROTATE }
 
 // The backdrop has to come out of the tone mapper as the --stage token. The neutral curve only lowers dark colours: it takes
 // (x - 6.25 x^2) off every channel, x being the smallest one. This is that step backwards.
@@ -57,12 +61,19 @@ function useHidden(): boolean {
   return hidden
 }
 
-export function TwinCanvas({ outlined, drawerOpen, wide, ...model }: TwinCanvasProps) {
-  const { reduced, roles } = model
+export function TwinCanvas({ outlined, drawerOpen, wide, phase, start, onPhase, onSlowMachine, ...model }: TwinCanvasProps) {
+  const { reduced, roles, casing } = model
+  const done = phase === 'done'
+  const openingRef = useRef(done ? 0 : 1) // CameraRig writes it, LensControl reads it
   const hidden = useHidden()
   // Pixel ratio within [1, 2]. PerformanceMonitor below reports a frame rate that stays low; resolution.ts decides.
-  const [{ dpr }, setResolution] = useState(() => startResolution(window.devicePixelRatio))
-  const [meshes, setMeshes] = useState<Record<ComponentId, Mesh[]> | null>(null)
+  const [{ dpr, slow }, setResolution] = useState(() => startResolution(window.devicePixelRatio))
+  useEffect(() => {
+    if (slow) onSlowMachine()
+  }, [slow, onSlowMachine])
+  const [meshes, setMeshes] = useState<EngineMeshes | null>(null)
+  // The rim of the lens is a pale violet ink: status colours are kept for health (ADR-0042).
+  const [lens] = useState(() => createLens(new Color(cssVar('--accent-violet-ink', '#c4b1ff')).multiplyScalar(1.4)))
   // Two outline colours, so the role shows without reading (ADR-0015): white for a root-cause candidate, violet for derived.
   const edge = outlined && roles[outlined] === 'RootCauseCandidate' ? cssVar('--ink-1', '#f5f3fb') : cssVar('--accent-violet', '#9d7cff')
 
@@ -70,8 +81,9 @@ export function TwinCanvas({ outlined, drawerOpen, wide, ...model }: TwinCanvasP
     <Canvas
       dpr={dpr}
       frameloop={hidden ? 'never' : reduced ? 'demand' : 'always'}
-      camera={{ position: [-3.1, 2.1, 5.4], fov: 34, near: 0.5, far: 40 }}
-      gl={{ antialias: false, stencil: false, powerPreference: 'high-performance' }} // the composer does the antialiasing
+      camera={{ position: HOME_DIR.toArray(), fov: HOME_FOV, near: HOME_NEAR, far: 40 }} // CameraRig sets the distance
+      // The composer does the antialiasing. No alpha: the soft edge of the lens writes alpha below 1 (lensShader.ts).
+      gl={{ antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance' }}
       aria-hidden // the component list says the same in words
       onPointerMissed={() => model.onHover(null)}
     >
@@ -88,69 +100,26 @@ export function TwinCanvas({ outlined, drawerOpen, wide, ...model }: TwinCanvasP
         <Lightformer form="rect" color="#d5d8e4" intensity={0.6} position={[0, -5, 0]} rotation-x={-Math.PI / 2} scale={[8, 3, 1]} />
       </Environment>
 
-      <EngineModel {...model} onMeshes={setMeshes} />
+      {/* Before the model: it moves the camera first, then the lens in EngineModel uses the new position. */}
+      <CameraRig drawerOpen={drawerOpen} wide={wide} reduced={reduced} phase={phase} start={start} openingRef={openingRef} onPhase={onPhase} />
+      <EngineModel {...model} lens={lens} openingRef={openingRef} onMeshes={setMeshes} />
 
-      <Framing drawerOpen={drawerOpen} wide={wide} reduced={reduced} />
-      <OrbitControls makeDefault enableDamping={!reduced} dampingFactor={0.08} enablePan={false} minDistance={3.6} maxDistance={MAX_DISTANCE} minPolarAngle={0.35} maxPolarAngle={Math.PI - 0.6} />
+      <OrbitControls makeDefault enabled={done} touches={casing === 'xray' ? LENS_TOUCHES : ORBIT_TOUCHES} enableDamping={!reduced} dampingFactor={0.08} enablePan={false} minDistance={3.6} maxDistance={MAX_DISTANCE} minPolarAngle={0.35} maxPolarAngle={Math.PI - 0.6} />
 
       <EffectComposer multisampling={4} autoClear={false} /* the outline needs it; the render pass clears by itself */>
-        <Outline selection={outlined && meshes ? meshes[outlined] : NOTHING} visibleEdgeColor={edge} hiddenEdgeColor={edge} edgeStrength={4} resolutionScale={0.5} />
+        {/* Never over metal that hides the part: inside the lens in X-ray, else only where the part can be seen. */}
+        <PartOutline selection={outlined && meshes ? meshes.parts[outlined] : NOTHING} color={edge} seeThrough={meshes && casing !== 'cutaway' ? meshes.casing : NOTHING} lens={casing === 'xray' ? lens : null} />
         <Bloom mipmapBlur luminanceThreshold={0.42} luminanceSmoothing={0.25} intensity={0.5} radius={0.65} />
         <ToneMapping mode={ToneMappingMode.NEUTRAL} />
       </EffectComposer>
 
-      {/* On-demand rendering has no frame rate to judge. */}
-      {!reduced && <PerformanceMonitor onDecline={({ averages }) => { const fps = mean(averages); setResolution((r) => onSlow(r, fps)) }} />}
-      {PerfOverlay && !reduced && (
+      {/* On-demand rendering has no frame rate to judge, and the opening shot is no fair sample of it. */}
+      {!reduced && done && <PerformanceMonitor onDecline={({ averages }) => { const fps = mean(averages); setResolution((r) => onSlow(r, fps)) }} />}
+      {PerfOverlay && !reduced && done && (
         <Suspense fallback={null}>
           <PerfOverlay />
         </Suspense>
       )}
     </Canvas>
   )
-}
-
-// Keeps the engine in the free part of the stage. The distance is set when the stage changes size, so the engine fits its
-// width; after that it belongs to the person's zoom. The sideways shift uses the camera's view offset, not its position,
-// so the orbit still turns round the engine's centre.
-function Framing({ drawerOpen, wide, reduced }: { drawerOpen: boolean; wide: boolean; reduced: boolean }) {
-  const get = useThree((s) => s.get)
-  const { width, height } = useThree((s) => s.size)
-  const invalidate = useThree((s) => s.invalidate)
-  const shift = wide ? ((drawerOpen ? DRAWER_WIDTH : 0) - LIST_WIDTH) / 2 : 0
-  const zoom = wide && drawerOpen ? DRAWER_ZOOM : 1
-  const shown = useRef<{ shift: number; zoom: number } | null>(null)
-
-  useLayoutEffect(() => {
-    const camera = get().camera as PerspectiveCamera
-    const free = wide ? width - LIST_WIDTH : width
-    const visible = 2 * Math.tan((camera.fov * Math.PI) / 360) // height of the picture at distance 1
-    const distance = Math.min(MAX_DISTANCE, Math.max(MIN_FIT, (ENGINE_SPAN * height) / (free * visible)))
-    camera.position.setLength(distance)
-    invalidate()
-  }, [get, width, height, wide, invalidate])
-
-  const apply = useCallback(
-    (next: { shift: number; zoom: number }) => {
-      shown.current = next
-      const camera = get().camera as PerspectiveCamera
-      camera.zoom = next.zoom
-      camera.setViewOffset(width, height, next.shift, 0, width, height) // also updates the projection
-    },
-    [get, width, height],
-  )
-  // At once on the first frame, after a resize and under reduced motion; otherwise it slides (useFrame).
-  useLayoutEffect(() => {
-    apply(reduced || shown.current === null ? { shift, zoom } : shown.current)
-    invalidate()
-  }, [apply, shift, zoom, reduced, invalidate])
-
-  useFrame((_, delta) => {
-    const now = shown.current
-    if (!now || (now.shift === shift && now.zoom === zoom)) return
-    const ease = 1 - Math.exp(-Math.min(delta, 0.1) / 0.12)
-    const near = Math.abs(now.shift - shift) < 0.5 && Math.abs(now.zoom - zoom) < 0.002
-    apply(near ? { shift, zoom } : { shift: now.shift + (shift - now.shift) * ease, zoom: now.zoom + (zoom - now.zoom) * ease })
-  })
-  return null
 }

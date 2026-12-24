@@ -1,5 +1,6 @@
 // Top left of the twin's stage: which engine is shown (every engine in the live fleet, with its status in words) and
-// whether the casing is cut away or closed (ADR-0044). Used by TwinPage, which keeps the engine in the URL and the casing in its state.
+// how the casing is drawn: with the X-ray lens, faded, or cut away (ADR-0048). Used by TwinPage, which keeps the engine in
+// the URL and the casing in its state.
 import type { EngineSnapshot } from '../../api/types'
 import { GlassCard } from '../../components/GlassCard'
 import { SegmentedControl } from '../../components/SegmentedControl'
@@ -9,8 +10,9 @@ import { STATUS } from '../../lib/status'
 import type { CasingMode } from '../../twin/EngineModel'
 
 const CASING = [
-  { value: 'cutaway', label: 'Cutaway', description: 'A quarter of the casing removed, so the stages inside show' },
-  { value: 'closed', label: 'Closed', description: 'The whole casing; inner parts stay reachable in the list' },
+  { value: 'xray', label: 'X-ray', description: 'A lens follows the pointer and shows the stages behind the casing. On a touch screen: one finger moves it, two turn the engine' },
+  { value: 'faded', label: 'Faded', description: 'No lens: the whole casing is see-through' },
+  { value: 'cutaway', label: 'Cutaway', description: 'A section of the casing removed, so the stages inside show' },
 ] as const satisfies readonly { value: CasingMode; label: string; description: string }[]
 
 export interface TwinToolbarProps {

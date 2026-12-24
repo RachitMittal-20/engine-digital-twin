@@ -3,7 +3,7 @@
 // Per-frame work writes to three.js objects directly, never to React state: React renders only when a tick, a hover or
 // the casing mode changes. Blades are instanced, so a compressor of 320 blades is one draw call (ADR-0043).
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { InstancedMesh, Mesh, type BufferGeometry, type Group, type Material, type Matrix4 } from 'three'
 import type { ComponentId, ComponentRole } from '../api/types'
 import {
@@ -24,9 +24,12 @@ import {
 } from './engineLayout'
 import { CORE_BLADE, FAN_BLADE, VANE, blade, bladeMatrices, rods, solid, wall } from './geometry'
 import { healthGlow } from './healthGlow'
+import { LensControl } from './LensControl'
+import { FADED_OPACITY, FADE_EASE, approach, type Lens } from './lensShader'
 import { createMaterials, type Emission } from './materials'
 
-export type CasingMode = 'cutaway' | 'closed'
+/** xray: whole casing with the lens. faded: whole casing at 15% opacity, no lens. cutaway: a section removed (ADR-0048). */
+export type CasingMode = 'xray' | 'faded' | 'cutaway'
 
 export interface EngineModelProps {
   /** Health 0 to 100 by part, or null for a model with no engine behind it (no glow). */
@@ -37,10 +40,23 @@ export interface EngineModelProps {
   casing: CasingMode
   /** prefers-reduced-motion: rotors stand still and the glow changes at once. */
   reduced: boolean
+  /** The canvas's X-ray lens, and where it rests or sweeps while no pointer moves it (LensControl). */
+  lens: Lens
+  rest: ComponentId | null
+  sweep: ComponentId | null
+  /** How far the opening shot holds the lens open, 1 to 0; written by CameraRig every frame. */
+  openingRef: RefObject<number>
   onHover: (id: ComponentId | null) => void
   onSelect: (id: ComponentId) => void
-  /** Hands each part's visible meshes to the outline effect, which selects meshes and not groups. */
-  onMeshes: (meshes: Record<ComponentId, Mesh[]>) => void
+  /** Hands the outline effect what it needs: it works on meshes and not on groups. */
+  onMeshes: (meshes: EngineMeshes) => void
+}
+
+export interface EngineMeshes {
+  /** Each part's glowing meshes. */
+  parts: Record<ComponentId, Mesh[]>
+  /** The casing and its guide vanes: see-through in X-ray and Faded. */
+  casing: Mesh[]
 }
 
 /** Seconds for the glow to cover about two thirds of a change, and for the rotors to reach a new speed. */
@@ -79,22 +95,26 @@ function disposeParts(p: Parts) {
 
 const ignoreRaycast = () => null // blades and drums are never picked: the hit volumes are (ADR-0044)
 
-export function EngineModel({ scores, roles, speeds, casing, reduced, onHover, onSelect, onMeshes }: EngineModelProps) {
+export function EngineModel({ scores, roles, speeds, casing, reduced, lens, rest, sweep, openingRef, onHover, onSelect, onMeshes }: EngineModelProps) {
   const parts = useMemo(() => createParts(), [])
-  const materials = useMemo(() => createMaterials(), [])
+  const materials = useMemo(() => createMaterials(lens), [lens])
   const invalidate = useThree((s) => s.invalidate)
   // Freeing is safe to repeat: three.js uploads a disposed geometry again if it is drawn again (StrictMode remounts).
   useEffect(() => () => { disposeParts(parts); materials.dispose() }, [parts, materials])
 
   // Component groups by id; their meshes go to the outline effect once they exist.
   const groups = useRef<Partial<Record<ComponentId, Group>>>({})
+  const casingGroup = useRef<Group>(null)
   useLayoutEffect(() => {
-    const meshes = COMPONENT_IDS.map((id) => {
+    const meshesOf = (group: Group | null | undefined) => {
       const found: Mesh[] = []
-      groups.current[id]?.traverse((o) => { if (o instanceof Mesh) found.push(o) })
-      return [id, found]
+      group?.traverse((o) => { if (o instanceof Mesh) found.push(o) })
+      return found
+    }
+    onMeshes({
+      parts: Object.fromEntries(COMPONENT_IDS.map((id) => [id, meshesOf(groups.current[id])])) as Record<ComponentId, Mesh[]>,
+      casing: meshesOf(casingGroup.current),
     })
-    onMeshes(Object.fromEntries(meshes) as Record<ComponentId, Mesh[]>)
   }, [onMeshes])
 
   // Glow: `target` follows the snapshot, `shown` eases towards it in useFrame.
@@ -112,6 +132,17 @@ export function EngineModel({ scores, roles, speeds, casing, reduced, onHover, o
     }
     invalidate() // under reduced motion the canvas draws on demand
   }, [scores, roles, reduced, materials, invalidate])
+
+  // Casing opacity, eased in useFrame. Null before the first look at the mode, so the page does not open with a fade.
+  const solidity = useRef<number | null>(null)
+  const wanted = casing === 'faded' ? FADED_OPACITY : 1
+  useLayoutEffect(() => {
+    if (reduced || solidity.current === null) {
+      solidity.current = wanted
+      materials.setCasingOpacity(wanted)
+    }
+    invalidate()
+  }, [wanted, reduced, materials, invalidate])
 
   // Rotors: every turning group, by shaft. The angle is kept per shaft, so parts on one shaft stay locked together.
   const spinning = useRef<{ lp: Set<Group>; hp: Set<Group> }>({ lp: new Set(), hp: new Set() })
@@ -138,6 +169,10 @@ export function EngineModel({ scores, roles, speeds, casing, reduced, onHover, o
       for (let i = 0; i < 3; i++) now[i]! += (to[i]! - now[i]!) * ease
       materials.apply(id, now)
     }
+    if (solidity.current !== null && solidity.current !== wanted) {
+      solidity.current = approach(solidity.current, wanted, delta, FADE_EASE)
+      materials.setCasingOpacity(solidity.current)
+    }
     const spin = 1 - Math.exp(-delta / SPIN_EASE)
     for (const shaft of ['lp', 'hp'] as const) {
       speed.current[shaft] += (screenSpeed(speeds?.[shaft] ?? 0) - speed.current[shaft]) * spin
@@ -146,8 +181,10 @@ export function EngineModel({ scores, roles, speeds, casing, reduced, onHover, o
     }
   })
 
-  // The casing is solid to the pointer: it stops the event, so nothing behind metal can be hovered or clicked.
-  const block = {
+  // The cut casing is solid to the pointer: it stops the event, so nothing behind metal can be hovered or clicked. With the
+  // lens the pointer is always inside the opening, and faded metal can be seen through: there it lets everything pass.
+  const shape = casing === 'cutaway' ? 'cutaway' : 'closed'
+  const block = casing === 'cutaway' && {
     onPointerMove: (e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); onHover(null) },
     onClick: (e: ThreeEvent<MouseEvent>) => e.stopPropagation(),
   }
@@ -155,9 +192,12 @@ export function EngineModel({ scores, roles, speeds, casing, reduced, onHover, o
   return (
     // The model is built along Y; this lays it on its side with the intake to the left.
     <group rotation={[0, 0, Math.PI / 2]} onPointerOut={() => onHover(null)}>
-      <mesh name="nacelle" geometry={parts.nacelle[casing]} material={materials.casing} {...block} />
-      <mesh name="core-casing" geometry={parts.core[casing]} material={materials.casing} {...block} />
-      <Blades name="guide-vanes" geometry={parts.vane} material={materials.vane} matrices={parts.guideVanes} />
+      <group ref={casingGroup}>
+        <mesh name="nacelle" geometry={parts.nacelle[shape]} material={materials.casing} {...block} />
+        <mesh name="core-casing" geometry={parts.core[shape]} material={materials.casing} {...block} />
+        <Blades name="guide-vanes" geometry={parts.vane} material={materials.guide} matrices={parts.guideVanes} />
+      </group>
+      <LensControl lens={lens} enabled={casing === 'xray'} reduced={reduced} openingRef={openingRef} rest={rest} sweep={sweep} />
       {(['lp', 'hp'] as const).map((shaft) => (
         <group key={shaft} ref={onShaft[shaft]}>
           <mesh name={`shaft-${shaft}`} geometry={parts.shafts[shaft]} material={materials.shaft} raycast={ignoreRaycast} />
@@ -200,7 +240,7 @@ export function EngineModel({ scores, roles, speeds, casing, reduced, onHover, o
                 <>
                   <mesh geometry={parts.cowl} material={body} raycast={ignoreRaycast} />
                   <mesh geometry={parts.plug} material={body} raycast={ignoreRaycast} />
-                  <mesh geometry={parts.ring[casing]} material={body} {...pick} />
+                  <mesh geometry={parts.ring[shape]} material={body} {...pick} />
                 </>
               )}
             </group>

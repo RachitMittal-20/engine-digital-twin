@@ -1,6 +1,7 @@
 // View preferences and the page header (Zustand, ADR-0026). Separate from fleetStore so a tick never re-renders
 // components that only care about the UI, and so the time range can persist in localStorage without server data.
 //   range  : the TopBar's time-range pill; charts read it (step 7+). Persisted.
+//   immersive : hides the sidebar and the top bar while the twin's opening shot plays (ADR-0047). Not persisted.
 //   header : title, subtitle and export action of the current page; set by usePageHeader, drawn by AppShell's TopBar.
 import { useEffect } from 'react'
 import { create } from 'zustand'
@@ -32,8 +33,10 @@ export interface PageHeader {
 interface UiStore {
   range: TimeRange
   header: PageHeader
+  immersive: boolean
   setRange: (range: TimeRange) => void
   setHeader: (header: PageHeader) => void
+  setImmersive: (immersive: boolean) => void
 }
 
 export const useUiStore = create<UiStore>()(
@@ -41,8 +44,10 @@ export const useUiStore = create<UiStore>()(
     (set) => ({
       range: '200',
       header: { title: '' },
+      immersive: false,
       setRange: (range) => set({ range }),
       setHeader: (header) => set({ header }),
+      setImmersive: (immersive) => set({ immersive }),
     }),
     {
       name: 'engine-twin.ui',

@@ -47,5 +47,8 @@ This folder holds the architecture decision records (ADRs) for Engine Digital Tw
 | [0041](0041-procedural-turbofan-model.md) | Build the turbofan procedurally instead of using a downloaded model | Step 9 | Accepted |
 | [0042](0042-emissive-health-encoding.md) | Part health only as light from inside bare metal: none when Healthy, half as strong for derived parts | Step 9 | Accepted |
 | [0043](0043-twin-performance-budget.md) | Performance budget of the 3D twin: instancing, a pixel ratio that only drops when it helps, measured results | Step 9 | Accepted |
-| [0044](0044-twin-cutaway-picking-and-default-engine.md) | Twin page: cutaway casing, hit volumes, rotors slowed 400 times, denser scrim, default engine | Step 9 | Superseded by ADR-0045 (in part) |
-| [0045](0045-twin-default-engine-and-follow-on.md) | The twin opens on an unhealthy engine that stays a while, and moves on by itself 4 s after a service | Step 10 (pre-work) | Accepted |
+| [0044](0044-twin-cutaway-picking-and-default-engine.md) | Twin page: cutaway casing, hit volumes, rotors slowed 400 times, denser scrim, default engine | Step 9 | Superseded by ADR-0045 and ADR-0048 (in part) |
+| [0045](0045-twin-default-engine-and-follow-on.md) | The twin opens on an engine with a glowing root-cause part that stays a while, also for an outdated link, and moves on by itself 4 s after a service | Step 10 | Accepted |
+| [0046](0046-xray-lens-discard-shader.md) | X-ray lens as a discard in the casing's own shader, near side only | Step 10 | Accepted |
+| [0047](0047-pull-back-intro-timing-and-skip.md) | Pull-back reveal: a hand-written 3.5 s timeline from the worst root-cause part, once per session | Step 10 | Accepted |
+| [0048](0048-casing-views-touch-and-fallback.md) | Three casing views (X-ray, Faded, Cutaway), X-ray first with a lens that moves by itself until used, Faded as the fallback | Step 10 | Accepted |

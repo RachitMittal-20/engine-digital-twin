@@ -1,5 +1,6 @@
 // All materials of the 3D engine, made once per canvas and shared by every mesh (ADR-0043).
-//   structure : brushed metal for casings, vanes and shafts; it never glows, because it has no health
+//   structure : brushed metal for casings, vanes and shafts; it never glows, because it has no health. The casing and the
+//               guide vanes that hold it also carry the X-ray lens (lensShader.ts, ADR-0046) and can fade (ADR-0048)
 //   parts     : per component one `blade` and one `body` material. The same brushed metal, never tinted: health only adds
 //               emissive light on top of it, and a Healthy part has none
 // The status colours come from the design tokens (styles/tokens.css) so the engine and the pills always match (ADR-0042).
@@ -8,6 +9,7 @@ import type { ComponentId } from '../api/types'
 import { cssVar } from '../lib/cssVar'
 import { COMPONENT_IDS } from './engineLayout'
 import type { Glow } from './healthGlow'
+import { injectLens, type Lens } from './lensShader'
 
 /**
  * How the light sits on the metal. An emissive colour is the same all over a surface, which looks like paint; these
@@ -41,6 +43,8 @@ export interface PartMaterials {
 
 export interface EngineMaterials {
   casing: MeshStandardMaterial
+  /** The outlet guide vanes: part of the casing's structure, so they open and fade with it. */
+  guide: MeshStandardMaterial
   vane: MeshStandardMaterial
   shaft: MeshStandardMaterial
   parts: Record<ComponentId, PartMaterials>
@@ -48,6 +52,8 @@ export interface EngineMaterials {
   emission: (glow: Glow | null) => Emission
   /** Applies an emission to both materials of a part. */
   apply: (id: ComponentId, emission: Emission) => void
+  /** 1 is solid metal, less is see-through. Called by EngineModel. */
+  setCasingOpacity: (opacity: number) => void
   dispose: () => void
 }
 
@@ -79,11 +85,22 @@ function brushedTexture(): DataTexture {
   return texture
 }
 
-export function createMaterials(): EngineMaterials {
+/** `lens` is the canvas's one X-ray lens: casing and guide vanes open inside it. */
+export function createMaterials(lens: Lens): EngineMaterials {
   const brushed = brushedTexture()
   const metal = (color: string, roughness: number, metalness = 0.92) => new MeshStandardMaterial({ color, roughness, metalness, roughnessMap: brushed })
 
-  const casing = metal('#a9adbd', 0.46)
+  // The casing: solid metal with the lens in it. The soft edge of the lens needs alpha-to-coverage, which uses the
+  // composer's MSAA samples (TwinCanvas).
+  const lensed = (color: string, roughness: number) => {
+    const material = metal(color, roughness)
+    material.alphaToCoverage = true
+    material.onBeforeCompile = (shader) => injectLens(shader, lens.uniforms)
+    material.customProgramCacheKey = () => 'lens'
+    return material
+  }
+  const casing = lensed('#a9adbd', 0.46)
+  const guide = lensed('#7d8194', 0.5)
   const vane = metal('#7d8194', 0.5)
   const shaft = metal('#c9ccd8', 0.34)
   const glowing = (kind: keyof typeof GLOW, color: string, roughness: number) => {
@@ -110,6 +127,7 @@ export function createMaterials(): EngineMaterials {
 
   return {
     casing,
+    guide,
     vane,
     shaft,
     parts,
@@ -121,9 +139,21 @@ export function createMaterials(): EngineMaterials {
       parts[id].blade.emissive.setRGB(r, g, b)
       parts[id].body.emissive.setRGB(r, g, b)
     },
+    setCasingOpacity: (opacity) => {
+      const faded = opacity < 1
+      for (const m of [casing, guide]) {
+        m.opacity = opacity
+        if (m.transparent === faded) continue
+        // Faded metal is blended over the finished stages. It writes no depth, so its layers never hide each other.
+        m.transparent = faded
+        m.depthWrite = !faded
+        m.alphaToCoverage = !faded
+        m.needsUpdate = true
+      }
+    },
     dispose: () => {
       brushed.dispose()
-      for (const m of [casing, vane, shaft, ...Object.values(parts).flatMap((p) => [p.blade, p.body])]) m.dispose()
+      for (const m of [casing, guide, vane, shaft, ...Object.values(parts).flatMap((p) => [p.blade, p.body])]) m.dispose()
     },
   }
 }
