@@ -19,6 +19,7 @@ import {
   LogLevel,
 } from '@microsoft/signalr'
 import { create } from 'zustand'
+import { HUB_URL } from '../api/base'
 import { getComponents, getHistory } from '../api/client'
 import {
   HubEvents,
@@ -70,9 +71,6 @@ export interface FleetStore {
   /** Why /api/components failed last (e.g. an API older than step 7); cleared on success. */
   componentsError: string | null
 }
-
-/** Hub path, proxied to the API by vite.config.ts in development. */
-const HUB_URL = '/hubs/fleet'
 
 /** A failed history or components request is not repeated sooner than this, so a broken API is not hammered at 20x. */
 export const RETRY_AFTER_MS = 5_000

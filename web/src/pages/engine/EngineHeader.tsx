@@ -6,7 +6,7 @@
 // the twin link goes away because the twin shows the live fleet.
 import { Box, Download } from 'lucide-react'
 import type { EngineSnapshot, ServiceRecommendation } from '../../api/types'
-import { reportUrl } from '../../api/client'
+import { reportTarget, reportUrl } from '../../api/client'
 import { Button } from '../../components/Button'
 import { GlassCard } from '../../components/GlassCard'
 import { HealthRing } from '../../components/HealthRing'
@@ -63,7 +63,7 @@ export function EngineHeader({ engine, plan, final }: EngineHeaderProps) {
       </dl>
 
       <div className="flex flex-wrap gap-2 lg:flex-col">
-        <Button href={reportUrl(engine.id)} download icon={Download} variant={final ? 'glass' : 'primary'}>
+        <Button href={reportUrl(engine.id)} target={reportTarget} rel="noopener" download icon={Download} variant={final ? 'glass' : 'primary'}>
           Download report
         </Button>
         {!final && (

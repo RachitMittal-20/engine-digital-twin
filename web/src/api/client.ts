@@ -1,5 +1,6 @@
-// Typed fetch helpers for the REST endpoints (server/src/EngineTwin.Api/Endpoints/*.cs). Same origin: the Vite dev
-// server proxies /api to the API (vite.config.ts), and the built app is served from the API's origin (ADR-0001).
+// Typed fetch helpers for the REST endpoints (server/src/EngineTwin.Api/Endpoints/*.cs). Same origin by default: the
+// Vite dev server proxies /api to the API (vite.config.ts), and the packaged app is served from the API's origin
+// (ADR-0001). When it is hosted apart from the API, VITE_API_BASE puts the API's origin in front (base.ts, ADR-0055).
 // Every helper throws ApiError on a non-2xx answer, with the server's message, so callers show it as is.
 import type {
   ComponentId,
@@ -14,6 +15,7 @@ import type {
   SpeedResult,
   TroubleshootSession,
 } from './types'
+import { API_BASE, HEALTH_URL, apiUrl } from './base'
 
 /** A non-2xx answer. `message` is the server's text (minimal API endpoints return plain strings or ProblemDetails). */
 export class ApiError extends Error {
@@ -46,8 +48,9 @@ async function errorMessage(response: Response): Promise<string> {
   return text
 }
 
-// The one place that calls fetch. `signal` lets a component cancel when it unmounts.
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
+// Calls the API at `path`. `signal` lets a component cancel when it unmounts.
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const url = apiUrl(path)
   const response = await fetch(url, {
     ...init,
     headers: { Accept: 'application/json', ...(init?.body ? { 'Content-Type': 'application/json' } : {}), ...init?.headers },
@@ -102,4 +105,21 @@ export const answerTroubleshooting = (sessionId: string, answer: 'yes' | 'no', n
   })
 
 /** URL of an engine's one-page PDF report (GET /api/engines/{id}/report.pdf). Used as a download link, not fetched. */
-export const reportUrl = (engineId: number) => `/api/engines/${engineId}/report.pdf`
+export const reportUrl = (engineId: number) => apiUrl(`/api/engines/${engineId}/report.pdf`)
+
+/**
+ * `target` of a report link. Browsers ignore `download` for another origin and would replace the app with the PDF, so
+ * there the report opens in a new tab.
+ */
+export const reportTarget = API_BASE ? '_blank' : undefined
+
+/**
+ * GET /health: is the server up? Reads the answer, because a static host may return the web page with status 200 for an
+ * address it does not know. Rejects when nothing answers. Asked by state/serverStore.ts on the first load.
+ */
+export async function checkHealth(signal?: AbortSignal): Promise<boolean> {
+  const response = await fetch(HEALTH_URL, { signal, cache: 'no-store' })
+  if (!response.ok) return false
+  const body = (await response.json().catch(() => null)) as { status?: unknown } | null
+  return body?.status === 'ok'
+}

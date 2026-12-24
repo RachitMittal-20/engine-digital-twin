@@ -17,6 +17,7 @@ using EngineTwin.Core.Troubleshooting;
 // Step 4 added the live part: the replay service, the SignalR hub at /hubs/fleet and the REST endpoints.
 // Step 5 adds guided troubleshooting (/api/troubleshoot) and the PDF report (/api/engines/{id}/report.pdf).
 // Step 11 lets the published package serve the built web app and open it in a browser (Hosting/, ADR-0051).
+// P14 lets a web app on another host call it: CORS by configuration (Hosting/CrossOrigin.cs, ADR-0055).
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
     Args = args,
@@ -84,15 +85,15 @@ builder.Services.AddSignalR();                                      // hub: /hub
 // OpenAPI document (ADR-0020). Served and browsable in Development only.
 builder.Services.AddOpenApi();
 
-// CORS for the Vite dev server, in Development only. In any other environment no CORS policy exists at all, so
-// browsers block cross-origin calls (the built web app is meant to be served from the same origin, ADR-0001).
-const string DevCorsPolicy = "ViteDevServer";
-if (builder.Environment.IsDevelopment())
+// CORS: the deployed web app's origins when Cors:AllowedOrigins names any (ADR-0055), else the Vite dev server in
+// Development (ADR-0020). With neither, no CORS policy exists at all, so browsers block cross-origin calls: the web app
+// is then served from this origin (ADR-0001).
+const string CorsPolicy = "WebApp";
+var corsOrigins = CrossOrigin.Origins(builder.Configuration, builder.Environment.IsDevelopment()); // Hosting/CrossOrigin.cs
+if (corsOrigins.Length > 0)
 {
-    var origins = builder.Configuration.GetSection("Cors:DevOrigins").Get<string[]>()
-                  ?? ["http://localhost:5173", "http://127.0.0.1:5173"];
-    builder.Services.AddCors(o => o.AddPolicy(DevCorsPolicy, p => p
-        .WithOrigins(origins)
+    builder.Services.AddCors(o => o.AddPolicy(CorsPolicy, p => p
+        .WithOrigins(corsOrigins)
         .AllowAnyHeader()
         .AllowAnyMethod()
         .AllowCredentials())); // SignalR's negotiate call sends credentials; that requires explicit origins, never "*"
@@ -110,9 +111,11 @@ app.Logger.LogInformation("Loaded component map ({Components} components, {Senso
 
 var hasWebUi = WebUi.IsPresent(app.Environment);                    // true in the package, false from source (Vite serves it)
 
+if (corsOrigins.Length > 0)
+    app.UseCors(CorsPolicy);                                        // before the endpoints, so it also answers preflights
+
 if (app.Environment.IsDevelopment())
 {
-    app.UseCors(DevCorsPolicy);
     app.MapOpenApi();                                               // GET /openapi/v1.json
     app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "Engine Twin API v1")); // GET /swagger
     if (!hasWebUi)
