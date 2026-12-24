@@ -336,3 +336,18 @@ Bundle, from one `npx vite build`:
 `r3f-perf` is not in the build: a search of `dist/` for it and for `stats-gl` finds nothing.
 
 Default engine (ADR-0044): the time the plan's first engine has left comes from 149 reads of `GET /api/fleet` over 705 ticks at 20x. The rejected 40-cycle rule was sampled 139 times over 885 ticks in the same way.
+
+## Default engine of the twin (ADR-0045, 2026-12-24)
+
+Which engine each rule would open the twin on, and how long that engine stays. A throwaway script (not kept in the repo) read `GET /api/fleet` every 0.1 s for 75 s from a freshly started API (built in Release) at 20x, and saved every tick it saw: **522 ticks between tick 1 and tick 1,272**. The rules were then applied to the same saved ticks. FD003 test set, default options, one run. "Cycles left" is `totalCycles - cycle`; a cycle is 750 ms at 1x.
+
+| Rule | Cycles left, p10 / median / p90 | Healthy engine chosen | Under 60 left | Under 27 left (20 s at 1x) |
+|---|---|---|---|---|
+| Plain highest rank (ADR-0044) | 1 / 5 / 14 | 0% | 100% | 100% |
+| At least 60, else plain | 3 / 65 / 84 | 49% | 29% | 29% |
+| At least 40, else plain | 41 / 49 / 70 | 29% | 78% | 2% |
+| At least 30, else plain | 31 / 38 / 55 | 7% | 93% | 0% |
+| At least 20, else plain | 21 / 26 / 39 | 0% | 100% | 54% |
+| **Not Healthy with 60, else the longest-staying not Healthy, else plain (shipped)** | 31 / 47 / 75 | 0% | 77% | 3% |
+
+Only 44 of these ticks fall in the first 100, the part a demo sees after a fresh start. There the rule "at least 60, else plain" had a median of 17 cycles left, chose a Healthy engine in 34% of ticks and had to fall back in 55%. With so few samples these are rough figures. The shipped rule was not evaluated separately for that part.

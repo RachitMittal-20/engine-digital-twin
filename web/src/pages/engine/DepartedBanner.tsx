@@ -1,23 +1,29 @@
 // What the Engine page and the 3D twin (step 9) add when their engine leaves the fleet while the page is open (ADR-0039): the banner that says so
 // and links to the replacement, and the "Final state" tag on every frozen card.
-// The banner sticks to the top of the window, because the person may be far down the page in a troubleshooting walk. It
-// has an opaque fill: glass has no blur (ADR-0033), so text scrolling under it would show through.
+// On the Engine page the banner sticks to the top of the window, because the person may be far down the page in a
+// troubleshooting walk. The twin floats it over its stage and moves on by itself after a few seconds (ADR-0045).
+// It has an opaque fill: glass has no blur (ADR-0033), so text scrolling under it would show through.
 import { ArrowRight, Boxes, Snowflake, Wrench } from 'lucide-react'
 import { Button } from '../../components/Button'
+import { cn } from '../../lib/cn'
 import type { Departure } from '../../state/departures'
 
 export interface DepartedBannerProps {
   departure: Departure
   /** Where the replacement opens: its Engine page by default, the twin passes its own address. */
   hrefFor?: (engineId: number) => string
+  /** What happens next, in place of the Engine page's sentence about its frozen state (twin only). */
+  next?: string
+  /** Replaces the sticky position (twin only). */
+  className?: string
 }
 
-export function DepartedBanner({ departure, hrefFor = (id) => `/engines/${id}` }: DepartedBannerProps) {
+export function DepartedBanner({ departure, hrefFor = (id) => `/engines/${id}`, next, className = 'sticky top-4' }: DepartedBannerProps) {
   const { engine, event } = departure
   return (
     <div
       role="status"
-      className="sticky top-4 z-20 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-card bg-bg-1 px-5 py-4 shadow-lg ring-1 ring-inset ring-violet/45"
+      className={cn('z-20 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-card bg-bg-1 px-5 py-4 shadow-lg ring-1 ring-inset ring-violet/45', className)}
     >
       <div className="flex min-w-0 items-start gap-3">
         <Wrench aria-hidden className="mt-0.5 size-5 shrink-0 text-violet-ink" strokeWidth={1.75} />
@@ -28,9 +34,10 @@ export function DepartedBanner({ departure, hrefFor = (id) => `/engines/${id}` }
               : `Engine ${engine.id} has left the fleet`}
           </p>
           <p className="text-label text-ink-2">
-            {event
-              ? 'This page now shows its final state. A troubleshooting walk you have started can still be finished.'
-              : 'The connection was down when it left, so its replacement is not known here. This page shows the last state received.'}
+            {next ??
+              (event
+                ? 'This page now shows its final state. A troubleshooting walk you have started can still be finished.'
+                : 'The connection was down when it left, so its replacement is not known here. This page shows the last state received.')}
           </p>
         </div>
       </div>

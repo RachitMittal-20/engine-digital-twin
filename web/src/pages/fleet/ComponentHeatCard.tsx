@@ -1,5 +1,6 @@
-// The Fleet page's component health map (step 7, ADR-0031): a HeatGrid with the seven parts as rows (gas-path order,
-// derived parts tagged) and the engines as columns, in the same filter and sort as the cards above. Cells show
+// The Fleet page's component health map (step 7, ADR-0031): a HeatGrid with the seven parts as rows (gas-path order, each
+// tagged "root cause" or "derived" like the twin's ComponentList) and the engines as columns, in the same filter and sort
+// as the cards above. "Root cause" is short for root-cause candidate (ADR-0015). Cells show
 // indicative component health on the one-hue heat ramp; the row of the part the page is filtered by is ringed.
 // Engine numbers in the header are links to /engines/:id.
 import { useMemo } from 'react'
@@ -41,7 +42,7 @@ export function ComponentHeatCard({ engines, info, highlighted }: ComponentHeatC
           rows={info.components.map((c) => ({
             id: c.id,
             label: c.name,
-            tag: c.role === 'Derived' ? 'derived' : undefined,
+            tag: c.role === 'Derived' ? 'derived' : 'root cause',
             highlighted: highlighted === c.id,
           }))}
           columns={engines.map((e) => ({
@@ -57,7 +58,7 @@ export function ComponentHeatCard({ engines, info, highlighted }: ComponentHeatC
           step={heatStep}
           format={(v) => formatNumber(v, 0)}
           describe={(row, column, v) =>
-            `${column.name} · ${row.label}${row.tag ? ' (derived)' : ''} · health ${v === null ? '–' : formatNumber(v, 0)}`
+            `${column.name} · ${row.label}${row.tag ? ` (${row.tag})` : ''} · health ${v === null ? '–' : formatNumber(v, 0)}`
           }
           legend={LEGEND}
           legendTitle="Health"

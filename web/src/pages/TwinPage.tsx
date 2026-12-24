@@ -3,7 +3,8 @@
 //   Toolbar (engine, casing) top left | Component list left | Drawer of the chosen part right | Status strip bottom
 // Data: the SignalR snapshot for health, cycle, RUL and status, tick by tick; the Engine page's REST poll (useEngineData)
 // for sensors, anomalies and shaft speeds. The URL is the only record of which engine is shown, so links and Back work.
-// The canvas stays mounted while the engine changes: a new WebGL context per engine would be slow and browsers cap them.
+// The canvas stays mounted while the engine changes: a new WebGL context per engine would be slow and browsers cap them,
+// and the camera stays where the person left it. When the shown engine is serviced the page moves on by itself (ADR-0045).
 import { Boxes, MonitorX, SearchX } from 'lucide-react'
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { useReducedMotion } from 'framer-motion'
@@ -12,6 +13,7 @@ import type { ComponentId, ComponentRole, SensorId } from '../api/types'
 import { Button } from '../components/Button'
 import { EmptyState } from '../components/EmptyState'
 import { GlassCard } from '../components/GlassCard'
+import { cn } from '../lib/cn'
 import { rangeCycles } from '../lib/fleetMetrics'
 import { LG, useMediaQuery } from '../lib/useMediaQuery'
 import { useFleetStore } from '../state/fleetStore'
@@ -31,6 +33,8 @@ import { TwinTooltip } from './twin/TwinTooltip'
 const twinHref = (id: number) => `/twin?engine=${id}`
 const NO_SENSORS: SensorId[] = []
 const TOOLTIP_WIDTH = 256 // w-64 in TwinTooltip
+/** How long a serviced engine keeps the stage, with its banner, before the page moves on (ADR-0045). */
+const FOLLOW_ON_MS = 4_000
 
 export function TwinPage() {
   const [params, setParams] = useSearchParams()
@@ -48,11 +52,26 @@ export function TwinPage() {
 
   const show = useCallback((next: number, replace = false) => void setParams({ engine: String(next) }, { replace, preventScrollReset: true }), [setParams])
 
-  // No engine in the URL: take the most urgent one of the plan and write it there, replacing the entry so Back does not come back to "none".
-  const fallback = param.kind === 'none' && plan ? pickDefaultEngine(plan) : null
+  // No engine in the URL: take an unhealthy one that stays a while (ADR-0045) and write it there, replacing the entry
+  // so Back does not come back to "none".
+  const fallback = param.kind === 'none' && plan && engines ? pickDefaultEngine(plan, engines) : null
   useEffect(() => {
     if (fallback !== null) show(fallback, true)
   }, [fallback, show])
+
+  // The shown engine was serviced: leave its final state and the banner up for a moment, then move on to the engine the
+  // same rule picks from the plan of THAT moment. Keyed by the engine, so ticks do not restart the clock and choosing
+  // another engine stops it. Replaces the entry: Back must not land on an engine that has left.
+  const servicedId = departure ? id : null
+  useEffect(() => {
+    if (servicedId === null) return
+    const timer = setTimeout(() => {
+      const now = useFleetStore.getState().snapshot
+      const next = now ? pickDefaultEngine(now.maintenance.items, now.engines) : null
+      if (next !== null) show(next, true)
+    }, FOLLOW_ON_MS)
+    return () => clearTimeout(timer)
+  }, [servicedId, show])
 
   usePageHeader({ title: 'Digital twin', subtitle: engine ? `Engine ${engine.id} · stylised model of a simulated turbofan, not a real engine design` : 'Stylised model of a simulated turbofan, not a real engine design' })
 
@@ -117,7 +136,6 @@ export function TwinPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      {departure && <DepartedBanner departure={departure} hrefFor={twinHref} />}
       <section
         aria-label="3D engine"
         onKeyDown={onKeyDown}
@@ -146,6 +164,17 @@ export function TwinPage() {
           </StageBoundary>
           {engine && hovered && <TwinTooltip ref={tooltip} id={hovered} engine={engine} info={info} role={roles[hovered]} detail={detail} />}
         </div>
+
+        {/* Floats over the stage instead of pushing it down: the page would jump twice within four seconds. At lg it sits
+            above the status strip, between the list and the drawer; below lg it covers the top of the canvas. */}
+        {departure && (
+          <DepartedBanner
+            departure={departure}
+            hrefFor={twinHref}
+            next="This is its final state. The view moves on to the next engine in a few seconds."
+            className={cn('absolute inset-x-6 top-6 lg:bottom-[5.75rem] lg:left-[19.5rem] lg:top-auto', open ? 'lg:right-[27rem]' : 'lg:right-4')}
+          />
+        )}
 
         <TwinToolbar engines={engines} selected={id} departed={final} onEngine={show} casing={casing} onCasing={setCasing} className="lg:absolute lg:left-4 lg:top-4" />
 

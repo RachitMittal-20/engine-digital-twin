@@ -1,7 +1,7 @@
 # ADR-0039: Keep a serviced engine's page open on its final state
 
 - **Date:** 2026-12-24
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0045 (in part: the twin page moves on; Engine pages still follow this record)
 
 ## Context
 An engine that reaches the end of its data is swapped out in one tick (ADR-0021): the snapshot drops it, and carries a `Serviced` event for that tick only. The first step 8 build then replaced the whole Engine page with "not in the fleet, or the id does not exist". That is wrong twice. The engine did exist, and the person may have been reading its charts or halfway through a troubleshooting walk, which is most likely exactly then, because an engine about to be serviced is the one worth looking at. The server also forgot the engine at once, so its report and history answered 404.

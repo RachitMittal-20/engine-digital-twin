@@ -42,9 +42,10 @@ This folder holds the architecture decision records (ADRs) for Engine Digital Tw
 | [0036](0036-baseline-band-from-a-server-endpoint.md) | The healthy-baseline band and out-of-range marks come from GET /api/engines/{id}/baseline | Step 8 | Accepted |
 | [0037](0037-troubleshooting-stepper-reducer.md) | Troubleshooting stepper: server owns the walk, a reducer owns what the panel shows | Step 8 | Accepted |
 | [0038](0038-maintenance-page-timeline-and-csv.md) | Maintenance page: 14-day local-day timeline, priority outside the status colours, CSV built in the browser | Step 8 | Superseded by ADR-0040 (in part) |
-| [0039](0039-keep-a-departed-engines-page-open.md) | A serviced engine's page stays open on its final state; the server keeps the state, history and report of engines that left | Step 8 follow-up | Accepted |
+| [0039](0039-keep-a-departed-engines-page-open.md) | A serviced engine's page stays open on its final state; the server keeps the state, history and report of engines that left | Step 8 follow-up | Superseded by ADR-0045 (in part) |
 | [0040](0040-priority-colours-encode-urgency.md) | Priority colours encode urgency: red, amber, violet, grey, with every pair checked for colour blindness | Step 8 follow-up | Accepted |
 | [0041](0041-procedural-turbofan-model.md) | Build the turbofan procedurally instead of using a downloaded model | Step 9 | Accepted |
 | [0042](0042-emissive-health-encoding.md) | Part health only as light from inside bare metal: none when Healthy, half as strong for derived parts | Step 9 | Accepted |
 | [0043](0043-twin-performance-budget.md) | Performance budget of the 3D twin: instancing, a pixel ratio that only drops when it helps, measured results | Step 9 | Accepted |
-| [0044](0044-twin-cutaway-picking-and-default-engine.md) | Twin page: cutaway casing, hit volumes, rotors slowed 400 times, denser scrim, default engine | Step 9 | Accepted |
+| [0044](0044-twin-cutaway-picking-and-default-engine.md) | Twin page: cutaway casing, hit volumes, rotors slowed 400 times, denser scrim, default engine | Step 9 | Superseded by ADR-0045 (in part) |
+| [0045](0045-twin-default-engine-and-follow-on.md) | The twin opens on an unhealthy engine that stays a while, and moves on by itself 4 s after a service | Step 10 (pre-work) | Accepted |
