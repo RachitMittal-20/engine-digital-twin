@@ -6,9 +6,9 @@ Two ways: from source (macOS, Linux, Windows) or the packaged Windows zip.
 
 Needs 64-bit Windows. Nothing to install: the zip carries the .NET runtime, the model and the replay data.
 
-1. Download `EngineDigitalTwin-<version>-win-x64.zip` from the repository's **Releases** page.
+1. Download `EngineDigitalTwin-<version>-win-x64.zip` from the repository's **Releases** page (a zip appears there once a version has been [released](#cut-a-release); until then, [build it yourself](#build-the-windows-zip-yourself)).
 2. Right-click the zip, **Extract All**. Run it from the extracted folder, not from inside the zip.
-3. Run `EngineDigitalTwin.exe`. The exe is not code-signed, so Windows SmartScreen may stop it: choose **More info**, then **Run anyway**, if you trust where you got it.
+3. Run `EngineDigitalTwin.exe`. Windows may stop it the first time: see [Windows SmartScreen](#windows-smartscreen).
 4. A console window shows the log, and your default browser opens <http://localhost:5080>.
 5. To stop, close the console window (or press Ctrl+C in it).
 
@@ -21,6 +21,12 @@ The app listens on this computer only. It does not need an internet connection o
 | The window closed at once | Run `.\EngineDigitalTwin.exe` from a terminal and read the message. A second copy while one is running fails this way: the port is in use. |
 
 `ATTRIBUTION.txt` in the folder gives the data's citation and licence status and the licences of the software inside.
+
+### Windows SmartScreen
+
+The exe is unsigned, so Windows may show **"Windows protected your PC"**. Click **More info**, then **Run anyway**.
+
+It is unsigned because this is a personal demo with no code-signing certificate, so Windows cannot tell who published it. Run it only if you downloaded the zip from this repository or built it yourself. A managed work computer may not offer **Run anyway**; there, run [from source](#from-source) instead.
 
 ## From source
 
