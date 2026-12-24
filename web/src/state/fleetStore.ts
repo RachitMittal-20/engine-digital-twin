@@ -224,6 +224,14 @@ export function connectFleet(): void {
   void start()
 }
 
+/** Retries now instead of at the end of the backoff delay. Called by serverStore.ts once a sleeping server has answered. */
+export function reconnectNow(): void {
+  if (!retryTimer) return // connected, or an attempt is already under way
+  clearTimeout(retryTimer)
+  retryTimer = null
+  void start()
+}
+
 /** Closes the connection and stops retrying. Used by Vite hot reload and tests. */
 export async function disconnectFleet(): Promise<void> {
   const hub = connection

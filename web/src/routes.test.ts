@@ -31,4 +31,9 @@ describe('navigation', () => {
     expect(router).toContain('errorElement: <RouteErrorPage />')
     expect(router).toMatch(/^import \{ RouteErrorPage \}/m)
   })
+
+  it('waits for a sleeping server on the same level, so giving up lands on that error screen', () => {
+    // ADR-0055: ServerGate throws after 120 s. It must sit on the route that has the errorElement.
+    expect(router).toMatch(/element: <ServerGate \/>,\s+errorElement: <RouteErrorPage \/>/)
+  })
 })
