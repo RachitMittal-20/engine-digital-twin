@@ -2,7 +2,7 @@
 
 The dashboard's visual language. Every value here lives in one file, [`web/src/styles/tokens.css`](../web/src/styles/tokens.css). Change a value there and in this document together. To see every component with sample data, run the web app and open `/styleguide`.
 
-The style follows the reference screenshots in `docs/design-reference/` (ADR-0003): dark glass cards lit by soft coloured glows. Only the feel is taken from them. Their brand, wording, product names and layout are not copied.
+The style follows reference screenshots of other dashboards (ADR-0003; they are not kept in this repository): dark glass cards lit by soft coloured glows. Only the feel is taken from them. Their brand, wording, product names and layout are not copied.
 
 ## Principles
 

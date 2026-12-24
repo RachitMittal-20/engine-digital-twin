@@ -4,7 +4,7 @@
 - **Status:** Accepted
 
 ## Context
-The owner compared `/styleguide` with `docs/design-reference/01-overview.jpg` and `03-charts-and-donut.jpg` and asked for three changes:
+The owner compared `/styleguide` with the reference screenshots (kept outside this repository, ADR-0003) and asked for three changes:
 - the violet, teal and magenta glows at about twice the intensity and a larger radius;
 - a gradient area and a glowing line on charts;
 - glass cards with a light top edge and a faint tint.

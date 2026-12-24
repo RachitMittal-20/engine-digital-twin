@@ -4,7 +4,7 @@
 - **Status:** Accepted
 
 ## Context
-The demo has to look like credible industrial software and still be memorable to a panel. We have reference screenshots in `docs/design-reference/` and notes on interaction effects in `docs/design-reference/interaction-notes.md`. We can build only a small number of effects well in four days. The references set the style only: we do not copy their brand, text, product names or exact layout.
+The demo has to look like credible industrial software and still be memorable to a panel. We had reference screenshots of other dashboards and notes on interaction effects. They are kept outside this repository, because the designs belong to other people. We can build only a small number of effects well in four days. The references set the style only: we do not copy their brand, text, product names or exact layout.
 
 ## Options considered
 **Dashboard style**
@@ -30,7 +30,7 @@ The demo has to look like credible industrial software and still be memorable to
 | Liquid gradient | Rejected | Already covered by the dashboard's glow background |
 
 ## Decision
-Style the dashboard after the reference screenshots, adapted to engine health. Build two 3D interactions: the X-ray cursor and the pull-back reveal, as described in `docs/design-reference/interaction-notes.md`. The pull-back has a skip button and is skipped on later visits. Both effects have a `prefers-reduced-motion` fallback: the X-ray lens becomes a static, toggled view with no easing, and the pull-back is skipped straight to the final view.
+Style the dashboard after the reference screenshots, adapted to engine health. Build two 3D interactions: the X-ray cursor and the pull-back reveal. The pull-back has a skip button and is skipped on later visits. Both effects have a `prefers-reduced-motion` fallback: the X-ray lens becomes a static, toggled view with no easing, and the pull-back is skipped straight to the final view.
 
 ## Why this is the best choice here
 Both effects sit on the one thing that carries data, the engine, and both serve the JD's health-monitoring ask: X-ray shows internal part health, and the pull-back introduces the engine. The rejected effects either carry no data, read as games, or are too heavy for four days.
