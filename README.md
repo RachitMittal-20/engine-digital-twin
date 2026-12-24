@@ -6,6 +6,8 @@ A turbofan health-monitoring demo: it replays NASA C-MAPSS sensor data as a live
 
 Design and technology choices are recorded in [docs/decisions/](docs/decisions/).
 
+How to run it, from source or as the Windows zip, and how to cut a release: [docs/RUNNING.md](docs/RUNNING.md).
+
 ## Build and test the server
 
 Needs the .NET 10 SDK (`global.json` pins 10.0.x). From the repo root:

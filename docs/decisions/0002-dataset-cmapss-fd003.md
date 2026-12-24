@@ -31,6 +31,9 @@ Two fault modes give the twin a reason to colour at least two parts differently,
 ## How we would revisit it
 If FD003 finishes early, add FD001 as a benchmark. If time remains after the core is done, FD004 could test condition normalisation, but it is out of scope now.
 
+## Licence note (added 2026-12-25, step 11)
+NASA's data portal lists this data set as **"License not specified"** (https://data.nasa.gov/dataset/cmapss-jet-engine-simulated-data). That does not state that it may be redistributed. The repository still does not contain the data. The Windows release zip does contain `test_FD003.txt` and `RUL_FD003.txt`, unchanged, with the citation and this status in `ATTRIBUTION.txt`; that is a risk accepted in ADR-0051, which also says how to undo it.
+
 ## Source and citation
 - Data: https://data.nasa.gov/docs/legacy/CMAPSSData.zip (raw files are git-ignored, see `data/raw/`).
 - Citation, as given in `data/raw/readme.txt`: A. Saxena, K. Goebel, D. Simon, and N. Eklund, "Damage Propagation Modeling for Aircraft Engine Run-to-Failure Simulation", Proceedings of the 1st International Conference on Prognostics and Health Management (PHM08), Denver CO, Oct 2008. A copy of the paper is in `data/raw/`.

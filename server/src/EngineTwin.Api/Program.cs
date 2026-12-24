@@ -1,5 +1,6 @@
 using EngineTwin.Api.Config;
 using EngineTwin.Api.Endpoints;
+using EngineTwin.Api.Hosting;
 using EngineTwin.Api.Inference;
 using EngineTwin.Api.Replay;
 using EngineTwin.Api.Reports;
@@ -14,8 +15,15 @@ using EngineTwin.Core.Troubleshooting;
 
 // Entry point of the ASP.NET Core minimal API. Step 2 wired the model, step 3 the health/anomaly/planner logic from Core.
 // Step 4 added the live part: the replay service, the SignalR hub at /hubs/fleet and the REST endpoints.
-// Step 5 (this file) adds guided troubleshooting (/api/troubleshoot) and the PDF report (/api/engines/{id}/report.pdf).
-var builder = WebApplication.CreateBuilder(args);
+// Step 5 adds guided troubleshooting (/api/troubleshoot) and the PDF report (/api/engines/{id}/report.pdf).
+// Step 11 lets the published package serve the built web app and open it in a browser (Hosting/, ADR-0051).
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args,
+    // In the published package wwwroot/ and appsettings*.json sit beside the exe, so the app must look there even when
+    // it is started from another folder. In a source checkout this is null and the usual default applies.
+    ContentRootPath = WebUi.PackagedContentRoot(AppContext.BaseDirectory),
+});
 
 // Load the artifacts once at startup (from <output>/artifacts/, copied there by the csproj). Loading here,
 // instead of lazily, means a missing or mismatched model stops the app at start with a clear message.
@@ -100,12 +108,15 @@ app.Logger.LogInformation("Loaded troubleshooting trees ({Trees} trees) from {Pa
 app.Logger.LogInformation("Loaded component map ({Components} components, {Sensors} sensors) from {Path}",
     componentMap.Components.Count, componentMap.Sensors.Count, componentMapPath);
 
+var hasWebUi = WebUi.IsPresent(app.Environment);                    // true in the package, false from source (Vite serves it)
+
 if (app.Environment.IsDevelopment())
 {
     app.UseCors(DevCorsPolicy);
     app.MapOpenApi();                                               // GET /openapi/v1.json
     app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "Engine Twin API v1")); // GET /swagger
-    app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
+    if (!hasWebUi)
+        app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
 }
 
 // GET /health: liveness plus a summary of the loaded model and component map. Checked by HealthEndpointTests.
@@ -124,6 +135,12 @@ app.MapFleetApi();                                                  // /api/... 
 app.MapTroubleshootApi();                                           // /api/troubleshoot/... (Endpoints/TroubleshootEndpoints.cs)
 app.MapReportApi();                                                 // /api/engines/{id}/report.pdf (Endpoints/ReportEndpoints.cs)
 app.MapHub<FleetHub>("/hubs/fleet");                                // live snapshots (Replay/FleetHub.cs)
+
+if (hasWebUi)
+    app.MapWebUi();                                                 // static files and the SPA fallback (Hosting/WebUi.cs)
+
+if (app.Environment.IsProduction())                                 // log the address; on Windows also open it
+    app.Lifetime.ApplicationStarted.Register(() => BrowserLaunch.OnStarted(app, hasWebUi));
 
 app.Run();
 

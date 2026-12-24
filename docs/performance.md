@@ -503,3 +503,15 @@ An empty page ran at 60.0 fps in both modes. The longest single frame was 17.8 m
 
 - With the limit off there were again single stalls of about 1.6 to 2 s (as in step 10). With the normal limit none appeared. The empty-page control read 57.1 fps here, so it is no yardstick in this mode.
 - **Still not measured: any Intel or AMD GPU, and any Windows machine.**
+
+## Windows package size (step 11, 2026-12-25)
+
+`dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:PackageZip=true`, run on the Mac (M1, .NET SDK 10.0.405). Sizes from `unzip -l` and `ls -l`.
+
+| Item | Bytes |
+|---|---|
+| `EngineDigitalTwin-1.0.0-win-x64.zip` | 75,278,956 |
+| Unzipped, 78 files | 177,473,720 |
+| `EngineDigitalTwin.exe` inside it | 167,100,752 |
+
+The exe has not been started here (no Windows machine): its start time and behaviour on Windows are unmeasured. The release workflow's smoke test is its first run.

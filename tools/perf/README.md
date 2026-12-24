@@ -7,10 +7,10 @@ cd tools/perf && npm install                      # playwright-core; uses the in
 dotnet publish ../../server/src/EngineTwin.Api -c Release -o /tmp/twin-api
 (cd ../../web && npx vite build)
 
-node api.mjs coldstart --runs 10 now=/tmp/twin-api/EngineTwin.Api.dll   # spawn to first 200 on /health
-node api.mjs live /tmp/twin-api/EngineTwin.Api.dll                      # SignalR bytes per tick, inference p50/p95 (6 min)
-node web.mjs --api /tmp/twin-api/EngineTwin.Api.dll now=../../web/dist  # page load and download sizes
-node twin.mjs --api /tmp/twin-api/EngineTwin.Api.dll ../../web/dist     # twin frame rate; add --on-screen, --no-limit
+node api.mjs coldstart --runs 10 now=/tmp/twin-api/EngineDigitalTwin.dll   # spawn to first 200 on /health
+node api.mjs live /tmp/twin-api/EngineDigitalTwin.dll                      # SignalR bytes per tick, inference p50/p95 (6 min)
+node web.mjs --api /tmp/twin-api/EngineDigitalTwin.dll now=../../web/dist  # page load and download sizes
+node twin.mjs --api /tmp/twin-api/EngineDigitalTwin.dll ../../web/dist     # twin frame rate; add --on-screen, --no-limit
 dotnet run -c Release load-dataset.cs -- ../../data/raw                    # dataset load time
 ```
 

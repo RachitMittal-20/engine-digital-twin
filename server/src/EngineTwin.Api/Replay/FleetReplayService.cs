@@ -165,20 +165,27 @@ public sealed class FleetReplayService : BackgroundService
     }
 
     /// <summary>
-    /// The folder with test_FD003.txt: the configured one, or data/raw found by walking up from the executable (and
-    /// from the working directory) to the repo root, which has both data/raw and ml/.
+    /// The folder with test_FD003.txt, in this order: the configured one; cmapss/ beside the executable (the published
+    /// package, ADR-0051); data/raw found by walking up from the executable (and from the working directory) to the
+    /// repo root, which has both data/raw and ml/. The package folder is not called data/ because Windows ignores case
+    /// and it would merge with Data/, where the component map lives.
     /// </summary>
-    internal static string ResolveDataDirectory(string? configured)
+    internal static string ResolveDataDirectory(string? configured, string? appDirectory = null)
     {
+        var app = appDirectory ?? AppContext.BaseDirectory;
         if (!string.IsNullOrWhiteSpace(configured))
         {
-            var full = Path.GetFullPath(Path.IsPathRooted(configured) ? configured : Path.Combine(AppContext.BaseDirectory, configured));
+            var full = Path.GetFullPath(Path.IsPathRooted(configured) ? configured : Path.Combine(app, configured));
             return Directory.Exists(full)
                 ? full
                 : throw new DirectoryNotFoundException($"Replay:DataDirectory '{full}' does not exist.");
         }
 
-        foreach (var start in new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() })
+        var packaged = Path.Combine(app, "cmapss");
+        if (Directory.Exists(packaged))
+            return packaged;
+
+        foreach (var start in new[] { app, Directory.GetCurrentDirectory() })
         {
             for (var dir = new DirectoryInfo(start); dir is not null; dir = dir.Parent)
             {
@@ -189,6 +196,6 @@ public sealed class FleetReplayService : BackgroundService
         }
 
         throw new DirectoryNotFoundException(
-            "C-MAPSS data not found. Put test_FD003.txt and RUL_FD003.txt in data/raw/ (see README.md), or set Replay:DataDirectory.");
+            "C-MAPSS data not found. Put test_FD003.txt and RUL_FD003.txt in data/raw/ (docs/RUNNING.md), or set Replay:DataDirectory.");
     }
 }

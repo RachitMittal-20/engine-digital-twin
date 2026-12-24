@@ -1,0 +1,57 @@
+<Project>
+  <!-- Turns `dotnet publish` of the API into the Windows package (ADR-0051, docs/RUNNING.md). Imported by
+       EngineTwin.Api.csproj. No extra tools: MSBuild copies and zips; Node, already needed to build the web app,
+       writes the attribution file.
+
+         npm run build (in web/)
+         dotnet publish server/src/EngineTwin.Api -c Release -r win-x64 (and the self-contained, single-file flags)
+                        -p:PackageZip=true            -> dist/EngineDigitalTwin-<Version>-win-x64.zip
+  -->
+  <PropertyGroup>
+    <RepoRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..'))</RepoRoot>
+    <WebDistDir>$([MSBuild]::NormalizeDirectory('$(RepoRoot)', 'web', 'dist'))</WebDistDir>
+    <ReplayDataDir>$([MSBuild]::NormalizeDirectory('$(RepoRoot)', 'data', 'raw'))</ReplayDataDir>
+    <ZipOutputDir>$([MSBuild]::NormalizeDirectory('$(RepoRoot)', 'dist'))</ZipOutputDir>
+    <!-- Debug symbols are of no use to someone running the zip. -->
+    <CopyOutputSymbolsToPublishDirectory Condition="'$(PackageZip)' == 'true'">false</CopyOutputSymbolsToPublishDirectory>
+  </PropertyGroup>
+
+  <!-- wwwroot/ is where Hosting/WebUi.cs looks. Replaced whole, so hashed files of earlier builds do not pile up. -->
+  <Target Name="CopyWebApp" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' != ''">
+    <Error Condition="!Exists('$(WebDistDir)index.html')"
+           Text="The web app is not built: $(WebDistDir)index.html is missing. Run `npm ci` and `npm run build` in web/ first (docs/RUNNING.md)." />
+    <ItemGroup>
+      <_WebAppFile Include="$(WebDistDir)**/*" />
+    </ItemGroup>
+    <RemoveDir Directories="$(PublishDir)wwwroot" />
+    <Copy SourceFiles="@(_WebAppFile)" DestinationFiles="@(_WebAppFile->'$(PublishDir)wwwroot/%(RecursiveDir)%(Filename)%(Extension)')" />
+  </Target>
+
+  <!-- The two files the replay reads (test set only, ADR-0016), in cmapss/ (FleetReplayService.ResolveDataDirectory). -->
+  <Target Name="ZipPackage" AfterTargets="CopyWebApp" Condition="'$(PackageZip)' == 'true' and '$(RuntimeIdentifier)' != ''">
+    <ItemGroup>
+      <_ReplayData Include="$(ReplayDataDir)test_FD003.txt;$(ReplayDataDir)RUL_FD003.txt" />
+    </ItemGroup>
+    <Error Condition="!Exists('%(_ReplayData.Identity)')"
+           Text="Missing %(_ReplayData.Identity). The package ships the FD003 test set; see docs/RUNNING.md for where to get it." />
+    <RemoveDir Directories="$(PublishDir)cmapss" />
+    <Copy SourceFiles="@(_ReplayData)" DestinationFolder="$(PublishDir)cmapss" />
+
+    <!-- Files the publish copies that nothing reads at run time: C++ link libraries of ONNX Runtime (24 MB), Core's
+         symbols and XML docs, and the endpoint list for MapStaticAssets, which this app does not use. -->
+    <ItemGroup>
+      <_NotNeededToRun Include="$(PublishDir)onnxruntime*.lib;$(PublishDir)EngineTwin.Core.pdb;$(PublishDir)EngineTwin.Core.xml;$(PublishDir)EngineDigitalTwin.staticwebassets.endpoints.json" />
+    </ItemGroup>
+    <Delete Files="@(_NotNeededToRun)" />
+
+    <!-- Data citation and licence status, plus the licences of everything shipped in the exe and in wwwroot/. -->
+    <Exec Command="node &quot;$(MSBuildThisFileDirectory)attribution.mjs&quot; &quot;$(ProjectAssetsFile)&quot; &quot;$(RepoRoot)web&quot; &quot;$(PublishDir)ATTRIBUTION.txt&quot;" />
+
+    <PropertyGroup>
+      <_ZipFile>$(ZipOutputDir)EngineDigitalTwin-$(Version)-$(RuntimeIdentifier).zip</_ZipFile>
+    </PropertyGroup>
+    <MakeDir Directories="$(ZipOutputDir)" />
+    <ZipDirectory SourceDirectory="$(PublishDir)" DestinationFile="$(_ZipFile)" Overwrite="true" />
+    <Message Importance="high" Text="Package: $(_ZipFile)" />
+  </Target>
+</Project>

@@ -1,19 +1,34 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
-  <!-- ASP.NET Core host: data loading, ONNX Runtime inference, HTTP endpoints (and later SignalR, step 4).
-       Shared settings come from server/Directory.Build.props; package versions from Directory.Packages.props. -->
+  <!-- ASP.NET Core host: data loading, ONNX Runtime inference, HTTP endpoints, SignalR and, in the published package,
+       the web app. Shared settings come from server/Directory.Build.props; package versions from Directory.Packages.props. -->
   <PropertyGroup>
     <RootNamespace>EngineTwin.Api</RootNamespace>
+    <!-- The product's name: the published program is EngineDigitalTwin.exe (ADR-0051). Namespaces are unchanged. -->
+    <AssemblyName>EngineDigitalTwin</AssemblyName>
   </PropertyGroup>
 
   <!-- A publish for a named platform (the Windows package) is compiled to machine code ahead of time, so the app does
        not JIT its startup path on every launch: faster to answer, at the price of a larger file (ADR-0049, numbers in
-       docs/performance.md). A plain build, `dotnet run` and the tests have no RuntimeIdentifier and are unchanged. -->
+       docs/performance.md). A plain build, `dotnet run` and the tests have no RuntimeIdentifier and are unchanged.
+       web.config is only for IIS, which the package does not use. -->
   <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
     <PublishReadyToRun>true</PublishReadyToRun>
+    <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
+  </PropertyGroup>
+
+  <!-- With -p:PublishSingleFile=true, put the native libraries (ONNX Runtime, the PDF renderer) inside the exe too.
+       They are unpacked to a cache folder on first start. -->
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\EngineTwin.Core\EngineTwin.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Lets PackagingTests call internal start-up logic (where the data folder is found). -->
+    <InternalsVisibleTo Include="EngineTwin.Tests" />
   </ItemGroup>
 
   <ItemGroup>
@@ -46,4 +61,7 @@
     <!-- The illustrative troubleshooting decision trees (step 5, ADR-0022). Config/TroubleshootingLoader.cs looks for it in <output>/Data/. -->
     <Content Update="Data\troubleshooting.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <!-- After a publish for a platform: copy the web app into wwwroot/ and, with -p:PackageZip=true, make the release zip. -->
+  <Import Project="..\..\packaging\Package.targets" />
 </Project>

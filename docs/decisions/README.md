@@ -54,3 +54,4 @@ This folder holds the architecture decision records (ADRs) for Engine Digital Tw
 | [0048](0048-casing-views-touch-and-fallback.md) | Three casing views (X-ray, Faded, Cutaway), X-ray first with a lens that moves by itself until used, Faded as the fallback | Step 10 | Accepted |
 | [0049](0049-measured-optimisations.md) | Two optimisations: ReadyToRun for publishes, and chart code loaded after the page | Step 11 | Accepted |
 | [0050](0050-engine-page-asks-the-api.md) | The Engine page asks the API before it says an engine is not in the fleet | Step 11 | Accepted |
+| [0051](0051-windows-package-and-release.md) | Windows package: self-contained zip with the web app and data, built, smoke-tested and released from a tag | Step 11 | Accepted |

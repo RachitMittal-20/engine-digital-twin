@@ -1,0 +1,25 @@
+Engine Digital Twin: attribution
+
+A demonstration of engine health monitoring. It is not a product of, or connected with, any engine maker.
+The 3D model is not a real engine.
+
+
+DATA
+
+cmapss/test_FD003.txt and cmapss/RUL_FD003.txt are two files of the NASA C-MAPSS turbofan engine degradation
+simulation data set, unchanged. The data is simulated: it does not come from a real engine or fleet. The model in
+artifacts/ was trained on train_FD003.txt of the same set.
+
+Source:   https://data.nasa.gov/docs/legacy/CMAPSSData.zip
+Citation: A. Saxena, K. Goebel, D. Simon, and N. Eklund, "Damage Propagation Modeling for Aircraft Engine
+          Run-to-Failure Simulation", Proceedings of the 1st International Conference on Prognostics and Health
+          Management (PHM08), Denver CO, Oct 2008.
+Licence:  NASA's data portal lists this data set as "License not specified"
+          (https://data.nasa.gov/dataset/cmapss-jet-engine-simulated-data). No permission to redistribute it is
+          stated there, and this package grants none. NASA does not endorse this project.
+
+
+THIRD-PARTY SOFTWARE
+
+The program and the web app include the components below. Each keeps its own licence; the texts are those found in
+the installed packages this build was made from.
