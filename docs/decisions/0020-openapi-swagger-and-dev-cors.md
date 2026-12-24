@@ -25,7 +25,7 @@ Option A. In Development: `GET /openapi/v1.json`, Swagger UI at `/swagger`, `/` 
 
 ## Trade-offs we accept
 - OpenAPI does not describe SignalR. The hub contract (`snapshot` event, `GetHistory` method) is documented in `FleetHub.cs` and ADR-0018 only.
-- A production deployment that serves the web app from a different origin will need its own CORS policy; this record does not provide one.
+- A production deployment that serves the web app from a different origin will need its own CORS policy; this record does not provide one. (ADR-0055 adds it: `Cors:AllowedOrigins`.)
 - `Swashbuckle.AspNetCore.SwaggerUI` is a third-party package for a dev-only page; it is not shipped in behaviour outside Development, but it is still in the published folder.
 
 ## How we would revisit it

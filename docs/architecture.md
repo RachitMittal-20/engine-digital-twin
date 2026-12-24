@@ -127,3 +127,7 @@ The React pages show the [fleet overview](../web/src/pages/OverviewPage.tsx), th
 ### Packaging
 
 In the Windows package the same process also serves the built web app, so there is one program and one address ([ADR-0051](decisions/0051-windows-package-and-release.md)).
+
+### Hosting
+
+The hosted copy is split: the web app on Vercel, the API in a Docker container on Render. `VITE_API_BASE` tells the web app where the API is ([base.ts](../web/src/api/base.ts)), and `Cors:AllowedOrigins` tells the API who may call it ([CrossOrigin.cs](../server/src/EngineTwin.Api/Hosting/CrossOrigin.cs)). [ServerGate](../web/src/pages/ServerGate.tsx) shows a waking screen while a sleeping API starts ([ADR-0055](decisions/0055-deploy-web-on-vercel-api-on-render.md)).

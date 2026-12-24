@@ -1,6 +1,6 @@
 # Running Engine Digital Twin
 
-Two ways: from source (macOS, Linux, Windows) or the packaged Windows zip.
+Two ways to run it yourself: from source (macOS, Linux, Windows) or the packaged Windows zip. To host it, see [Deploy](#deploy).
 
 ## Windows zip
 
@@ -101,3 +101,50 @@ git push origin v1.0.0
 ```
 
 To redo a failed release, fix the cause and use a new version number.
+
+## Deploy
+
+The web app goes on Vercel and the API on Render, both on free plans. The reasons and the costs are in [ADR-0055](decisions/0055-deploy-web-on-vercel-api-on-render.md). Each host needs the other's address, so create the API first.
+
+**1. API on Render.** New → Web Service, and connect the repository.
+
+| Setting | Value |
+|---|---|
+| Language | Docker (the `Dockerfile` is at the repository root) |
+| Instance type | Free |
+| Health check path | `/health` |
+
+The build downloads the replay data from NASA and stops if its checksum is wrong. When it is live, open the Render address: the whole app should work there on its own.
+
+**2. Web on Vercel.** Add New → Project, and import the repository.
+
+| Setting | Value |
+|---|---|
+| Root directory | `web` (`web/vercel.json` sets the rest) |
+| Environment variable | `VITE_API_BASE` = the Render address, e.g. `https://example.onrender.com` |
+
+The value is built into the files, so redeploy after changing it.
+
+**3. Let the web app call the API.** In Render, under Environment, add the Vercel address:
+
+| Variable | Value |
+|---|---|
+| `Cors__AllowedOrigins__0` | `https://your-project.vercel.app` |
+
+Use `Cors__AllowedOrigins__1`, `__2` and so on for more, such as a custom domain. Give scheme and host only, no path. Vercel's preview deployments have their own addresses and do not work unless listed.
+
+**4. Check it.** Open the Vercel address, wait for **Live** at the top, reload on `/twin`, and open a PDF report from an engine's page.
+
+| What you see | Likely cause |
+|---|---|
+| "Starting the simulation server…" for up to a minute | Normal after 15 minutes without visitors |
+| The same, then "This page did not load" after two minutes | Open the Render address and `/health` there. If both work, `VITE_API_BASE` or `Cors__AllowedOrigins__0` is missing or wrong; the browser console names the blocked origin. |
+
+### Try the image on your computer
+
+```bash
+docker build -t engine-twin .
+docker run --rm -p 10000:10000 engine-twin      # http://localhost:10000
+```
+
+The image is linux/amd64. An Apple silicon Mac runs it under emulation, so it starts more slowly there. To try it at the size of the free plan, add `--cpus=0.1 --memory=512m`; see [the measurements](performance.md#docker-container-at-renders-free-size-adr-0055-2026-12-25) for what to expect.

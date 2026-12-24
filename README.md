@@ -8,13 +8,19 @@ A health-monitoring demo for a fleet of turbofan engines. It replays NASA's **si
 |---|---|
 | ![The 3D twin: an X-ray lens sweeps along the closed casing, from the fan past the HPC to the turbines](docs/img/twin.gif) | ![The fleet overview dashboard](docs/img/dashboard.png) |
 
+## Live demo
+
+_Not deployed yet._ <!-- TODO(owner): replace this line with the Vercel address, e.g. **<https://…vercel.app>** -->
+
+The simulation server is on a free plan that sleeps after 15 minutes without visitors. The first page load then shows a "Starting the simulation server…" screen for up to a minute. How it is deployed: [docs/RUNNING.md](docs/RUNNING.md#deploy).
+
 ## What it does
 
 | What the role asks for | What shows it here |
 |---|---|
 | **C#** | ASP.NET Core service and a pure C# [core library](server/src/EngineTwin.Core/) for features, health, anomalies, planning and troubleshooting, with unit and integration [tests](server/tests/EngineTwin.Tests/) |
 | **JavaScript** | React and TypeScript [web app](web/): dashboard and 3D twin |
-| **Deployed analytics solutions** | The model runs inside the C# service through ONNX Runtime, one batched call per tick, with its live latency on the dashboard; a self-contained Windows package built by a [release workflow](.github/workflows/release.yml) |
+| **Deployed analytics solutions** | The model runs inside the C# service through ONNX Runtime, one batched call per tick, with its live latency on the dashboard; a self-contained Windows package built by a [release workflow](.github/workflows/release.yml); a [Docker image](Dockerfile) for hosting it |
 | **Equipment health monitoring** | Live health and remaining-life figures for 20 engines, sensor anomaly detection against each engine's own baseline, a heat map by engine part, the 3D twin and a one-page PDF report downloaded from each engine's page |
 | **Maintenance scheduling** | A ranked service plan with dates and reasons, a 14-day timeline and CSV export |
 | **Guided troubleshooting** | A decision tree for each of seven parts; steps the sensor data can answer are answered, with the evidence |
@@ -93,7 +99,7 @@ dotnet test --solution server/EngineTwin.sln -c Release
 cd web && npm test && npx tsc -b
 ```
 
-The Windows package, cutting a release and the SmartScreen warning are covered in [docs/RUNNING.md](docs/RUNNING.md). To retrain the model, see [ml/README.md](ml/README.md).
+The Windows package, cutting a release, the SmartScreen warning and deploying to Vercel and Render are covered in [docs/RUNNING.md](docs/RUNNING.md). To retrain the model, see [ml/README.md](ml/README.md).
 
 ## Decision records
 
@@ -107,7 +113,7 @@ Every non-trivial choice, from the dataset to the lens shader, has a short recor
 - **The prediction is a single number with no interval.** With the 30-cycle safety margin, 6 of the 100 test engines would still be serviced after they fail if the plan were followed exactly.
 - **The demo is staged.** True remaining life from the dataset is used to choose where engines start, so that all three health states are visible. The model never sees it.
 - **The calendar is assumed.** C-MAPSS counts cycles only; dates assume 6 cycles a day.
-- **It is a single-user demo.** State is held in memory, there is no sign-in, and the packaged app listens on this computer only. Replay speed can only be set through the API.
+- **It is a single-user demo.** State is held in memory, there is no sign-in, and the packaged app listens on this computer only. Replay speed can only be set through the API, and on a hosted copy anyone can set it, for every visitor at once.
 - **Windows is only smoke-tested.** The Windows exe has run on Windows: release workflow run #1 (a manual `workflow_dispatch` run of commit `c8a8764`) passed on `windows-latest` in 6m56s, including the smoke test (the exe starts, `/health` is ok, `/api/fleet` returns 20 engines, `/` and `/twin` serve the app and its JavaScript bundle, `report.pdf` is a valid PDF) and the real-data tests. The smoke test draws no page. The 3D page has not been tested on Windows graphics hardware. All timings and frame rates come from one Apple M1.
 - **The 3D model is not a real engine.** It is a stylised turbofan built in code.
 
@@ -117,6 +123,6 @@ The data is NASA's C-MAPSS turbofan engine degradation simulation data set:
 
 > A. Saxena, K. Goebel, D. Simon, and N. Eklund, "Damage Propagation Modeling for Aircraft Engine Run-to-Failure Simulation", Proceedings of the 1st International Conference on Prognostics and Health Management (PHM08), Denver CO, Oct 2008. <https://doi.org/10.1109/PHM.2008.4711414>
 
-Source: <https://data.nasa.gov/docs/legacy/CMAPSSData.zip>. NASA's data portal lists it as ["License not specified"](https://data.nasa.gov/dataset/cmapss-jet-engine-simulated-data). The repository does not contain the data; the Windows zip carries two of its files unchanged, with this citation ([ADR-0051](docs/decisions/0051-windows-package-and-release.md)). NASA does not endorse this project.
+Source: <https://data.nasa.gov/docs/legacy/CMAPSSData.zip>. NASA's data portal lists it as ["License not specified"](https://data.nasa.gov/dataset/cmapss-jet-engine-simulated-data). The repository does not contain the data; the Windows zip carries two of its files unchanged, with this citation ([ADR-0051](docs/decisions/0051-windows-package-and-release.md)), and the Docker build downloads the same two from NASA ([ADR-0055](docs/decisions/0055-deploy-web-on-vercel-api-on-render.md)). NASA does not endorse this project.
 
 This project is not a product of, or connected with, any engine maker.

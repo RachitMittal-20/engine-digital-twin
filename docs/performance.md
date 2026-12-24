@@ -515,3 +515,36 @@ An empty page ran at 60.0 fps in both modes. The longest single frame was 17.8 m
 | `EngineDigitalTwin.exe` inside it | 167,100,752 |
 
 The exe was not started on the Mac that built it. It has since run on Windows: release workflow run #1 (a manual `workflow_dispatch` run of commit `c8a8764`) passed on `windows-latest` in 6m56s, including the smoke test (the exe starts, `/health` is ok, `/api/fleet` returns 20 engines, `/` and `/twin` serve the app and its JavaScript bundle, `report.pdf` is a valid PDF) and the real-data tests. 6m56s is the whole workflow job, not the exe's start time. Start time and frame rates on Windows remain unmeasured. The 3D page has not been tested on Windows graphics hardware.
+
+## Docker container at Render's free size (ADR-0055, 2026-12-25)
+
+The image from `Dockerfile`, run with `docker run --cpus=0.1 --memory=512m` on the M1 Mac (Docker Desktop). The image is linux/amd64, so the Mac **emulates** it. To separate that effect, the same code published for linux-arm64 was run with the same limits and no emulation. One run each. **Neither is a measurement of Render**, whose processor is different and which adds its own time to bring a container up.
+
+| | amd64, emulated | arm64, not emulated |
+|---|---|---|
+| Container start to first 200 on `/health` | 284.2 s | 28.9 s |
+| of which: start to model loaded | 78 s | 12 s |
+| loading data, scoring the opening fleet | 32 s | 11 s |
+| to listening on the port | 11 s | 3 s |
+| listening to first answer | 163 s | 3 s |
+| Peak memory of 512 MB (`docker stats`, start only) | 161 MiB | 58 MiB |
+| Peak memory after pages and PDFs (cgroup `memory.peak`) | 217 MiB | 87 MiB |
+| Replay tick, target 750 ms | 3,188 ms | 1,492 ms |
+| `/twin` opened to Live | 81 s | 12 s |
+| `/twin`, longest gap between ticks | 7.8 s, shown as "Stale" | 4.4 s |
+| First PDF report | 16.5 s (an earlier try, sooner after start, gave nothing in 100 s) | 21.5 s |
+| Second PDF report | 2.3 s | 6.4 s |
+
+Without a CPU limit the same images answer after 2.7 to 3.3 s (amd64) and 1.2 s (arm64).
+
+What uses the CPU, measured without a limit:
+
+| | CPU time by tick 7 | CPU per tick (ticks 7 to 55) |
+|---|---|---|
+| amd64, emulated | 4.1 s | 153 to 226 ms |
+| arm64, all cores visible | 1.5 s | 89 to 111 ms |
+| arm64, one core visible | 1.0 s | 75, then 53, then 36 ms |
+
+- 0.1 CPU allows 75 ms of CPU per 750 ms tick. With all cores visible a tick needs more than that, so the replay falls behind and the ticks leave little for requests.
+- With one core visible a tick settles below that limit. This fits ONNX Runtime's worker threads, one per visible core, which by default spin while they wait for work. It is an inference from this comparison; it was not profiled. One visible core did not shorten the start (26.2 s).
+- The first PDF is slow because its code and fonts load then.
