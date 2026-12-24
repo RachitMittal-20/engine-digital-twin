@@ -1,0 +1,21 @@
+# An allow-list: only what the Dockerfile copies is sent to the builder. Nothing else can end up in the image by
+# accident, in particular the raw data (data/raw) and local builds.
+*
+!global.json
+!ml/artifacts/
+!server/Directory.Build.props
+!server/Directory.Packages.props
+!server/packaging/
+!server/src/
+!web/
+
+# Built or installed on this computer, for this computer.
+**/bin/
+**/obj/
+web/node_modules/
+web/dist/
+**/*.joblib
+**/.DS_Store
+
+# Local settings: the image must not pick up someone's VITE_API_BASE.
+**/.env*
