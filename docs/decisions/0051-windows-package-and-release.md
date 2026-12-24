@@ -40,3 +40,6 @@ The JD asks for deployed analytics, and ADR-0001 already chose Windows x64 as th
 
 ## How we would revisit it
 Sign the exe if it is ever handed to people who cannot accept the warning. Add an installer if it needs to run as a service. Drop the bundled data if its redistribution is questioned.
+
+## Windows run (added 2026-12-25)
+The Windows build has now run on Windows: release workflow run #1 (a manual `workflow_dispatch` run of commit `c8a8764`) passed on `windows-latest` in 6m56s, including the smoke test (the exe starts, `/health` is ok, `/api/fleet` returns 20 engines, `/` and `/twin` serve the app and its JavaScript bundle, `report.pdf` is a valid PDF) and the real-data tests. The PDF check reads the file's `%PDF-` header. The smoke test sends HTTP requests only, so no page was drawn and SmartScreen did not come into it. The 3D page has not been tested on Windows graphics hardware. The run was a manual one, so it created no release.

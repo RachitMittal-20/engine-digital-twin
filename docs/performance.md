@@ -514,4 +514,4 @@ An empty page ran at 60.0 fps in both modes. The longest single frame was 17.8 m
 | Unzipped, 78 files | 177,473,720 |
 | `EngineDigitalTwin.exe` inside it | 167,100,752 |
 
-The exe has not been started here (no Windows machine): its start time and behaviour on Windows are unmeasured. The release workflow's smoke test is its first run.
+The exe was not started on the Mac that built it. It has since run on Windows: release workflow run #1 (a manual `workflow_dispatch` run of commit `c8a8764`) passed on `windows-latest` in 6m56s, including the smoke test (the exe starts, `/health` is ok, `/api/fleet` returns 20 engines, `/` and `/twin` serve the app and its JavaScript bundle, `report.pdf` is a valid PDF) and the real-data tests. 6m56s is the whole workflow job, not the exe's start time. Start time and frame rates on Windows remain unmeasured. The 3D page has not been tested on Windows graphics hardware.

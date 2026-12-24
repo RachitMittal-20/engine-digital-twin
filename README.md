@@ -15,11 +15,11 @@ A health-monitoring demo for a fleet of turbofan engines. It replays NASA's **si
 | **C#** | ASP.NET Core service and a pure C# [core library](server/src/EngineTwin.Core/) for features, health, anomalies, planning and troubleshooting, with unit and integration [tests](server/tests/EngineTwin.Tests/) |
 | **JavaScript** | React and TypeScript [web app](web/): dashboard and 3D twin |
 | **Deployed analytics solutions** | The model runs inside the C# service through ONNX Runtime, one batched call per tick, with its live latency on the dashboard; a self-contained Windows package built by a [release workflow](.github/workflows/release.yml) |
-| **Equipment health monitoring** | Live health and remaining-life figures for 20 engines, sensor anomaly detection against each engine's own baseline, a heat map by engine part and the 3D twin |
+| **Equipment health monitoring** | Live health and remaining-life figures for 20 engines, sensor anomaly detection against each engine's own baseline, a heat map by engine part, the 3D twin and a one-page PDF report downloaded from each engine's page |
 | **Maintenance scheduling** | A ranked service plan with dates and reasons, a 14-day timeline and CSV export |
 | **Guided troubleshooting** | A decision tree for each of seven parts; steps the sensor data can answer are answered, with the evidence |
 | **Dashboards** | Overview, Fleet, Engine and Maintenance pages that update live |
-| **Documentation** | [Architecture](docs/architecture.md), [decision records](docs/decisions/), [running guide](docs/RUNNING.md), [measurements](docs/performance.md) and a [PDF report per engine](docs/img/sample-report.pdf) |
+| **Documentation** | [Architecture](docs/architecture.md), [decision records](docs/decisions/), [running guide](docs/RUNNING.md), [measurements](docs/performance.md) and a [sample engine report](docs/img/sample-report.pdf) |
 | **Literature survey** | [Remaining-useful-life prediction for turbofan engines](docs/literature.md) |
 | **Optimising developed tools** | Two optimisations measured before and after ([below](#performance)) |
 
@@ -107,9 +107,8 @@ Every non-trivial choice, from the dataset to the lens shader, has a short recor
 - **The prediction is a single number with no interval.** With the 30-cycle safety margin, 6 of the 100 test engines would still be serviced after they fail if the plan were followed exactly.
 - **The demo is staged.** True remaining life from the dataset is used to choose where engines start, so that all three health states are visible. The model never sees it.
 - **The calendar is assumed.** C-MAPSS counts cycles only; dates assume 6 cycles a day.
-- **It is a single-user demo.** State is held in memory, there is no sign-in, and the packaged app listens on this computer only.
-- **Two pages are not built.** Reports and Settings in the sidebar are placeholders. The PDF report is downloaded from an engine's page, and replay speed can only be set through the API.
-- **Windows and other hardware are untested.** The Windows exe has not been run on a Windows computer yet, and all timings and frame rates come from one Apple M1.
+- **It is a single-user demo.** State is held in memory, there is no sign-in, and the packaged app listens on this computer only. Replay speed can only be set through the API.
+- **Windows is only smoke-tested.** The Windows exe has run on Windows: release workflow run #1 (a manual `workflow_dispatch` run of commit `c8a8764`) passed on `windows-latest` in 6m56s, including the smoke test (the exe starts, `/health` is ok, `/api/fleet` returns 20 engines, `/` and `/twin` serve the app and its JavaScript bundle, `report.pdf` is a valid PDF) and the real-data tests. The smoke test draws no page. The 3D page has not been tested on Windows graphics hardware. All timings and frame rates come from one Apple M1.
 - **The 3D model is not a real engine.** It is a stylised turbofan built in code.
 
 ## Data and attribution

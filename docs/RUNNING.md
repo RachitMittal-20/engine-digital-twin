@@ -6,6 +6,8 @@ Two ways: from source (macOS, Linux, Windows) or the packaged Windows zip.
 
 Needs 64-bit Windows. Nothing to install: the zip carries the .NET runtime, the model and the replay data.
 
+**Tested on Windows:** release workflow run #1 (a manual `workflow_dispatch` run of commit `c8a8764`) passed on `windows-latest` in 6m56s, including the smoke test (the exe starts, `/health` is ok, `/api/fleet` returns 20 engines, `/` and `/twin` serve the app and its JavaScript bundle, `report.pdf` is a valid PDF) and the real-data tests. The smoke test sends requests and draws no page. **The 3D page has not been tested on Windows graphics hardware.**
+
 1. Download `EngineDigitalTwin-<version>-win-x64.zip` from the repository's **Releases** page (a zip appears there once a version has been [released](#cut-a-release); until then, [build it yourself](#build-the-windows-zip-yourself)).
 2. Right-click the zip, **Extract All**. Run it from the extracted folder, not from inside the zip.
 3. Run `EngineDigitalTwin.exe`. Windows may stop it the first time: see [Windows SmartScreen](#windows-smartscreen).

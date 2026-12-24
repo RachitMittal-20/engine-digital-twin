@@ -1,5 +1,6 @@
-// Stand-in for the sections built in later steps (Overview and Fleet in step 7, the twin in step 8+, ...). It sets the
-// real page header, so the shell, nav and TopBar can be judged now, and says plainly what will appear here.
+// Stand-in for a section that is not built yet. No route uses it at present, so it is not in the bundle (ADR-0052);
+// it stays for the next section that is routed before it is finished. It sets the real page header, so the shell,
+// nav and TopBar can be judged, and says plainly what will appear here.
 import type { LucideIcon } from 'lucide-react'
 import { EmptyState } from '../components/EmptyState'
 import { GlassCard } from '../components/GlassCard'

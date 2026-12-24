@@ -151,7 +151,7 @@ Each component is in its own file in `web/src/components/`. A comment at the top
 | Component | What it is |
 |---|---|
 | `AppShell` | Page backdrop with glows, the `Sidebar`, the `TopBar` and the routed page. Includes a skip link. |
-| `Sidebar` | Our logo mark (`LogoMark`), the groups Monitor (Overview, Fleet, Digital twin) and Act (Maintenance, Reports), and Settings at the foot. The active item has a sliding glass pill. Live badges: Critical engines on Fleet, Immediate and High services on Maintenance. Collapses to a 72px icon rail below 1024px. |
+| `Sidebar` | Our logo mark (`LogoMark`), the groups Monitor (Overview, Fleet, Digital twin) and Act (Maintenance), and in development builds a Design system link at the foot (ADR-0052). The active item has a sliding glass pill. Live badges: Critical engines on Fleet, Immediate and High services on Maintenance. Collapses to a 72px icon rail below 1024px. |
 | `TopBar` | Page title and subtitle (set by each page through `usePageHeader`), the `TimeRangePill`, the `LiveIndicator` and the page's export button. |
 | `SegmentedControl` | A row of options on native radio inputs, with a sliding pill on the chosen one. Optional icons, and a visible label (`showLegend`) next to an always-present legend for screen readers. Used for the chart toggle, the Fleet status filter and the sort. |
 | `TimeRangePill` | 50 cycles / 200 cycles / All, built on `SegmentedControl`. Persisted in localStorage. |

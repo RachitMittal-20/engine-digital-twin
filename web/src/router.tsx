@@ -1,11 +1,10 @@
-// Routes of the single-page app. AppShell frames every page; sections not built yet use PlaceholderPage with the
-// sentence of what they will hold. Overview and Fleet (step 7), Engine and Maintenance (step 8), the 3D twin (step 9) and /styleguide
-// (step 6) load on demand (route `lazy`), so ECharts, three.js and the page code are not in the shell's first download.
-import { FileText, Settings } from 'lucide-react'
+// Routes of the single-page app. AppShell frames every page; only pages that exist have a route (ADR-0052), and any
+// other address shows NotFoundPage. Overview and Fleet (step 7), Engine and Maintenance (step 8), the 3D twin (step 9) and
+// /styleguide (step 6) load on demand (route `lazy`), so ECharts, three.js and the page code are not in the shell's first
+// download. The sidebar links to these paths (components/Sidebar.tsx; routes.test.ts checks the two agree).
 import { createBrowserRouter } from 'react-router'
 import { AppShell } from './components/AppShell'
 import { NotFoundPage } from './pages/NotFoundPage'
-import { PlaceholderPage } from './pages/PlaceholderPage'
 
 export const router = createBrowserRouter([
   {
@@ -48,14 +47,6 @@ export const router = createBrowserRouter([
           const { MaintenancePage } = await import('./pages/MaintenancePage')
           return { Component: MaintenancePage }
         },
-      },
-      {
-        path: 'reports',
-        element: <PlaceholderPage title="Reports" icon={FileText} coming="One-page PDF reports per engine, ready to download." />,
-      },
-      {
-        path: 'settings',
-        element: <PlaceholderPage title="Settings" icon={Settings} coming="Replay speed and display preferences." />,
       },
       {
         path: 'styleguide',

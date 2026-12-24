@@ -1,8 +1,9 @@
-// The left navigation: our logo mark, two groups of sections (Monitor, Act), Settings at the foot, and live badge
-// counts (critical engines on Fleet, urgent services on Maintenance). The active item gets a glass pill that slides
-// between items (framer-motion layoutId; instant under reduced motion). Collapses to an icon rail below lg.
+// The left navigation: our logo mark, two groups of sections (Monitor, Act) and live badge counts (critical engines
+// on Fleet, urgent services on Maintenance). The foot holds the design-system link in development builds only.
+// The active item gets a glass pill that slides between items (framer-motion layoutId; instant under reduced motion).
+// Collapses to an icon rail below lg. Every link here has a route in router.tsx (checked by routes.test.ts).
 import { motion } from 'framer-motion'
-import { Activity, Boxes, FileText, LayoutDashboard, Palette, Settings, Wrench, type LucideIcon } from 'lucide-react'
+import { Activity, Boxes, LayoutDashboard, Palette, Wrench, type LucideIcon } from 'lucide-react'
 import { NavLink } from 'react-router'
 import { cn } from '../lib/cn'
 import { selectPlan, useFleetStore } from '../state/fleetStore'
@@ -40,14 +41,11 @@ export function Sidebar() {
       label: 'Act',
       items: [
         { to: '/maintenance', label: 'Maintenance', icon: Wrench, badge: { count: urgent, label: 'urgent services', tone: 'watch' } },
-        { to: '/reports', label: 'Reports', icon: FileText },
       ],
     },
   ]
-  const foot: NavItem[] = [
-    { to: '/settings', label: 'Settings', icon: Settings },
-    ...(import.meta.env.DEV ? [{ to: '/styleguide', label: 'Design system', icon: Palette }] : []),
-  ]
+  // Empty in a production build, so the list is then left out (no empty list for screen readers).
+  const foot: NavItem[] = import.meta.env.DEV ? [{ to: '/styleguide', label: 'Design system', icon: Palette }] : []
 
   return (
     <nav
@@ -78,13 +76,15 @@ export function Sidebar() {
         ))}
       </div>
 
-      <ul className="flex flex-col gap-0.5">
-        {foot.map((item) => (
-          <li key={item.to}>
-            <NavEntry item={item} />
-          </li>
-        ))}
-      </ul>
+      {foot.length > 0 && (
+        <ul className="flex flex-col gap-0.5">
+          {foot.map((item) => (
+            <li key={item.to}>
+              <NavEntry item={item} />
+            </li>
+          ))}
+        </ul>
+      )}
     </nav>
   )
 }
