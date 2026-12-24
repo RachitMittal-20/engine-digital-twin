@@ -6,19 +6,23 @@
 // Live numbers come from the SignalR snapshot and its plan (ADR-0034). Charts use one polled REST history (ADR-0035).
 // Choosing a component in the bars switches the sensor charts and preselects the troubleshooting component.
 // An engine can be serviced out of the fleet while its page is open (ADR-0021). The page then stays (ADR-0039): a banner
-// names the replacement, the cards freeze and are tagged "Final state", and a walk in progress can be finished. Only an
-// id never seen in this session gets the "not in the fleet" card. Skeletons until the first snapshot (ADR-0032).
-import { Boxes, SearchX } from 'lucide-react'
-import { useMemo, useState } from 'react'
+// names the replacement, the cards freeze and are tagged "Final state", and a walk in progress can be finished. An engine
+// that left before the page was loaded is asked for over REST and shown the same way (ADR-0050). Skeletons until the
+// first snapshot (ADR-0032) or that answer; "not in the fleet" only for an id the API does not know (lib/engineLookup).
+import { Boxes, SearchX, ServerOff } from 'lucide-react'
+import { useCallback, useMemo, useState } from 'react'
 import { useParams } from 'react-router'
+import { ApiError, getEngine } from '../api/client'
 import type { ComponentId, EngineSnapshot, SensorId } from '../api/types'
 import { Button } from '../components/Button'
 import { EmptyState } from '../components/EmptyState'
 import { FadeIn } from '../components/FadeIn'
 import { GlassCard } from '../components/GlassCard'
 import { ChartCardSkeleton, Skeleton } from '../components/Skeleton'
+import { lookUpEngine, type EngineAnswer } from '../lib/engineLookup'
 import { componentName, rangeCycles, worstRootCause } from '../lib/fleetMetrics'
 import { formatCycles } from '../lib/format'
+import { usePolled } from '../lib/usePolled'
 import type { Departure } from '../state/departures'
 import { selectPlan, useFleetStore } from '../state/fleetStore'
 import { useUiStore, usePageHeader } from '../state/uiStore'
@@ -28,18 +32,41 @@ import { EngineHeader } from './engine/EngineHeader'
 import { RulChart } from './engine/RulChart'
 import { SensorTrends } from './engine/SensorTrends'
 import { TroubleshootPanel } from './engine/TroubleshootPanel'
-import { useEngineData } from './engine/useEngineData'
+import { DATA_REFRESH_MS, useEngineData } from './engine/useEngineData'
 
 export function EnginePage() {
   const { id: raw } = useParams()
+  // Keyed by the address: what was asked about one id is never shown for the next.
+  return <EngineRoute key={raw} raw={raw} />
+}
+
+function EngineRoute({ raw }: { raw: string | undefined }) {
   const id = Number(raw)
   const valid = Number.isInteger(id) && id > 0
   const ready = useFleetStore((s) => s.snapshot !== null)
   const live = useFleetStore((s) => s.snapshot?.engines.find((e) => e.id === id))
   const departed = useFleetStore((s) => s.departures[id])
-  // The live fleet wins: an engine that rotated back in is running again.
-  const departure = live ? undefined : departed
-  const engine = live ?? departure?.engine
+
+  // Ask the API only about an id this page knows nothing about, and stop once it has given a final state.
+  const unknown = valid && ready && !live && !departed
+  const [answeredFinal, setAnsweredFinal] = useState(false)
+  const ask = useCallback(
+    (signal: AbortSignal): Promise<EngineAnswer> =>
+      getEngine(id, signal).then(
+        (detail) => ({ id, detail }),
+        (error: unknown) => {
+          if (error instanceof ApiError && error.status === 404) return { id, detail: null }
+          throw error
+        },
+      ),
+    [id],
+  )
+  const asked = usePolled(unknown ? ask : null, DATA_REFRESH_MS, answeredFinal)
+  if (!answeredFinal && asked.data && asked.data.detail?.inFleet !== true) setAnsweredFinal(true)
+
+  const found = lookUpEngine({ id, ready, live, departed, answer: asked.data })
+  const engine = found.kind === 'found' ? found.engine : undefined
+  const departure = found.kind === 'found' ? found.departure : undefined
 
   usePageHeader({
     title: `Engine ${raw ?? ''}`.trim(),
@@ -49,9 +76,16 @@ export function EnginePage() {
   })
 
   if (!valid) return <NotInFleet title="That is not an engine number" description={`"${raw}" is not an engine id. Engines are numbered from 1.`} />
-  if (!ready) return <EngineSkeleton />
+  if (found.kind === 'absent') {
+    return <NotInFleet title={`Engine ${id} is not in the fleet`} description="No engine with this id has been in the fleet since the server started. Engines rotate in and out as they are serviced; the Fleet page lists the ones running now." />
+  }
   if (!engine) {
-    return <NotInFleet title={`Engine ${id} is not in the fleet`} description="No engine with this id has been in the fleet since you opened the app. Engines rotate in and out as they are serviced; the Fleet page lists the ones running now." />
+    if (!asked.error) return <EngineSkeleton />
+    return (
+      <GlassCard padding="lg">
+        <EmptyState icon={ServerOff} tone="error" title={`Engine ${id} could not be looked up`} description={`${asked.error}. It is asked for again every 2 s.`} />
+      </GlassCard>
+    )
   }
   // `key` resets the page state (selected component, polled data, walk) when the id in the URL changes. It is the same
   // element before and after a departure, so an open walk survives it.

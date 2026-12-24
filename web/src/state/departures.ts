@@ -9,7 +9,8 @@ export interface Departure {
   engine: EngineSnapshot
   /** Its line in the maintenance plan of that same tick; null if it had none. */
   plan: ServiceRecommendation | null
-  /** Who replaced it and when. Null when the event was missed (it is sent once; the connection was down). */
+  /** Who replaced it and when. Null when the event was not seen: the connection was down, or the page was loaded later
+   *  and the record was built from the API's answer (lib/engineLookup.ts). */
   event: ServiceEvent | null
 }
 

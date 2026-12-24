@@ -37,7 +37,7 @@ export function DepartedBanner({ departure, hrefFor = (id) => `/engines/${id}`, 
             {next ??
               (event
                 ? 'This page now shows its final state. A troubleshooting walk you have started can still be finished.'
-                : 'The connection was down when it left, so its replacement is not known here. This page shows the last state received.')}
+                : 'Its replacement is not known on this page. These are the last figures it has for this engine.')}
           </p>
         </div>
       </div>

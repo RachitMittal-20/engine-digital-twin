@@ -42,7 +42,7 @@ This folder holds the architecture decision records (ADRs) for Engine Digital Tw
 | [0036](0036-baseline-band-from-a-server-endpoint.md) | The healthy-baseline band and out-of-range marks come from GET /api/engines/{id}/baseline | Step 8 | Accepted |
 | [0037](0037-troubleshooting-stepper-reducer.md) | Troubleshooting stepper: server owns the walk, a reducer owns what the panel shows | Step 8 | Accepted |
 | [0038](0038-maintenance-page-timeline-and-csv.md) | Maintenance page: 14-day local-day timeline, priority outside the status colours, CSV built in the browser | Step 8 | Superseded by ADR-0040 (in part) |
-| [0039](0039-keep-a-departed-engines-page-open.md) | A serviced engine's page stays open on its final state; the server keeps the state, history and report of engines that left | Step 8 follow-up | Superseded by ADR-0045 (in part) |
+| [0039](0039-keep-a-departed-engines-page-open.md) | A serviced engine's page stays open on its final state; the server keeps the state, history and report of engines that left | Step 8 follow-up | Superseded by ADR-0045 (in part) and ADR-0050 (in part) |
 | [0040](0040-priority-colours-encode-urgency.md) | Priority colours encode urgency: red, amber, violet, grey, with every pair checked for colour blindness | Step 8 follow-up | Accepted |
 | [0041](0041-procedural-turbofan-model.md) | Build the turbofan procedurally instead of using a downloaded model | Step 9 | Accepted |
 | [0042](0042-emissive-health-encoding.md) | Part health only as light from inside bare metal: none when Healthy, half as strong for derived parts | Step 9 | Accepted |
@@ -53,3 +53,4 @@ This folder holds the architecture decision records (ADRs) for Engine Digital Tw
 | [0047](0047-pull-back-intro-timing-and-skip.md) | Pull-back reveal: a hand-written 3.5 s timeline from the worst root-cause part, once per session | Step 10 | Accepted |
 | [0048](0048-casing-views-touch-and-fallback.md) | Three casing views (X-ray, Faded, Cutaway), X-ray first with a lens that moves by itself until used, Faded as the fallback | Step 10 | Accepted |
 | [0049](0049-measured-optimisations.md) | Two optimisations: ReadyToRun for publishes, and chart code loaded after the page | Step 11 | Accepted |
+| [0050](0050-engine-page-asks-the-api.md) | The Engine page asks the API before it says an engine is not in the fleet | Step 11 | Accepted |
