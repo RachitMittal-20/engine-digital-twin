@@ -52,3 +52,4 @@ This folder holds the architecture decision records (ADRs) for Engine Digital Tw
 | [0046](0046-xray-lens-discard-shader.md) | X-ray lens as a discard in the casing's own shader, near side only | Step 10 | Accepted |
 | [0047](0047-pull-back-intro-timing-and-skip.md) | Pull-back reveal: a hand-written 3.5 s timeline from the worst root-cause part, once per session | Step 10 | Accepted |
 | [0048](0048-casing-views-touch-and-fallback.md) | Three casing views (X-ray, Faded, Cutaway), X-ray first with a lens that moves by itself until used, Faded as the fallback | Step 10 | Accepted |
+| [0049](0049-measured-optimisations.md) | Two optimisations: ReadyToRun for publishes, and chart code loaded after the page | Step 11 | Accepted |

@@ -1,0 +1,10 @@
+{
+  "name": "engine-twin-perf",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Measuring scripts behind docs/performance.md. Not part of the app.",
+  "dependencies": {
+    "playwright-core": "1.63.0"
+  }
+}

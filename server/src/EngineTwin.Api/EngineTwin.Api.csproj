@@ -5,6 +5,13 @@
     <RootNamespace>EngineTwin.Api</RootNamespace>
   </PropertyGroup>
 
+  <!-- A publish for a named platform (the Windows package) is compiled to machine code ahead of time, so the app does
+       not JIT its startup path on every launch: faster to answer, at the price of a larger file (ADR-0049, numbers in
+       docs/performance.md). A plain build, `dotnet run` and the tests have no RuntimeIdentifier and are unchanged. -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <PublishReadyToRun>true</PublishReadyToRun>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\EngineTwin.Core\EngineTwin.Core.csproj" />
   </ItemGroup>

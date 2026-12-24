@@ -412,3 +412,94 @@ What this does and does not show:
 - **No Intel or AMD GPU, and no Windows machine, was measured.**
 
 Bundle, from one `npx vite build`: the twin page chunk is 430.36 kB (139.61 kB gzip), 11.9 kB more than after step 9. The three.js chunk is unchanged at 746.05 kB. `r3f-perf` and `stats-gl` are not in `dist/`.
+
+## Step 11 baseline, before any change (2026-12-24, commit `776aa5e`)
+
+Measured with the scripts in `tools/perf/` on a MacBook Air (Apple M1, 8 GB), macOS, .NET SDK 10.0.405, Node 24.14.0, Chrome 159. **On battery at 66 to 69%**, load average 2 to 5. Warm disk cache throughout. No Windows machine was measured.
+
+Two builds of the API: `fd` is the framework-dependent Release publish (`dotnet EngineTwin.Api.dll`, what running from source uses); `sc` is the self-contained single-file publish for `osx-arm64` with native libraries inside, a stand-in for the Windows exe.
+
+| What | Result | How |
+|---|---|---|
+| API cold start, process spawn to first 200 on `/health`, `fd`: median / p95 of 10 | 469 ms / 545 ms | `node api.mjs coldstart` |
+| The same, `sc` | 473 ms / 541 ms | builds take turns; the first start of each is left out (2,207 and 3,426 ms) |
+| of which the opening back-fill and tick 0, median | 86 ms (`fd`), 89 ms (`sc`) | the start-up log line |
+| Dataset load (`test_FD003.txt`, 16,596 rows, and the RUL file): first call in a process / warm median of 20 | 58 to 69 ms / 33 to 41 ms over 7 processes | `dotnet run -c Release load-dataset.cs` |
+| ONNX batch of 20 rows, per tick: p50 / p95 / max over 500 ticks at 1x | 0.429 / 0.714 / 3.766 ms | `node api.mjs live`, `GET /api/model` |
+| SignalR message per tick, 200 frames read off a WebSocket: min / median / max | 10,605 / 10,949 / 11,486 B, not compressed (14.6 kB/s at 1x) | `node api.mjs live` |
+| JavaScript a first visit to `/` downloads, gzip | 395.0 kB in 18 files with the CSS (9.5 kB) | `node web.mjs` |
+| The same for `/twin` | 512.5 kB | `node web.mjs` |
+
+Page load of the Overview, `vite preview` on localhost, fresh headless Chrome each time, median of 10:
+
+| CPU | First contentful paint | Live values painted | Chart painted |
+|---|---|---|---|
+| as is | 194 ms | 192 ms | 207 ms |
+| slowed 4 times | 502 ms | 639 ms | 728 ms |
+
+The twin's frame rate is measured further down.
+
+## Step 11 before and after (2026-12-24)
+
+Two changes were kept (ADR-0049). *Before* is commit `776aa5e`, *after* is the step 11 `perf` commit. Both builds were kept on disk and measured in the same session, taking turns run by run, so load and power hit both alike. Same machine as the baseline, **on battery at 61 to 63%**, load average 3 to 6.
+
+**ReadyToRun for publishes with a RuntimeIdentifier.** `node api.mjs coldstart --runs 20`, self-contained single-file `osx-arm64` builds:
+
+| What | Before | After |
+|---|---|---|
+| Spawn to first 200 on `/health`, median / p95 of 20 | 471 ms / 504 ms | 373 ms / 383 ms |
+| Opening back-fill and tick 0, median | 90 ms | 30 ms |
+| Publish folder, zipped | 72.1 MB | 80.4 MB |
+
+It does not apply to `dotnet run` or a publish without a RuntimeIdentifier. It has not been measured on Windows.
+
+**The chart code loads after the page that shows it.** `node web.mjs --runs 20`, median (p95):
+
+| Overview, `vite preview` on localhost | Before | After |
+|---|---|---|
+| First contentful paint | 192 ms (236) | 166 ms (208) |
+| Live values painted | 192 ms (239) | 139 ms (170) |
+| Chart painted | 207 ms (256) | 253 ms (324) |
+| First contentful paint, CPU slowed 4 times | 508 ms (516) | 444 ms (452) |
+| Live values painted, CPU slowed 4 times | 640 ms (648) | 441 ms (449) |
+| Chart painted, CPU slowed 4 times | 718 ms (738) | 749 ms (774) |
+| JavaScript downloaded on a first visit to `/`, gzip | 395.0 kB | 396.2 kB |
+
+The figures and tables come earlier; the chart itself comes 31 to 46 ms later. Nothing less is downloaded: the chart code is still needed, only not first.
+
+**Tried and not kept**
+
+| Trial | Result | Why not |
+|---|---|---|
+| `React.lazy` with `Suspense` for the chart (10 runs) | Chart painted at 488 ms instead of 207 (780 against 703 at 4 times) | React holds a shown fallback for about 300 ms (the likely cause; the replacement with plain state removed the delay) |
+| Parse the C-MAPSS columns in place, no string per number | First load 60 to 56 ms, warm 39 to 36 ms (7 processes each) | About 1% of cold start, within its run-to-run spread |
+| Workstation garbage collector (10 runs) | 475 ms against 473 ms | No effect on cold start |
+
+**Not changed, so not measured again:** the SignalR message (10.9 kB a tick) and the ONNX batch (p50 0.43 ms of a 750 ms tick). Neither is worth work at this size: pre-allocating tensors could save at most a part of 0.4 ms. A binary cache of the dataset was not built; the whole load is about 60 ms, so it could save no more than that.
+
+## Twin frame rate on mains power (step 11, 2026-12-25)
+
+**The 60 fps figure of step 10 is confirmed, now for the shipped twin** (with the clipped outline and the idle sweep, which until now had only been measured on battery).
+
+`node twin.mjs`, three modes in one session: Apple M1 MacBook Air **on mains** (battery 21 to 22%, charging), low power mode off, load average 2.1 to 3.9. Chrome 159 drawing on the GPU (ANGLE Metal), production build, API at 1x, 1440 × 900 at pixel ratio 2 (canvas 2272 × 1496, so the pixel ratio was not lowered), engine 76. Four rounds per state. "Late" is a frame of more than 20 ms. Draw calls and triangles include every pass.
+
+| State, normal frame limit | Headless: fps, late | Real window on screen: fps, late | p95 frame, headless / on screen | Draw calls | Triangles |
+|---|---|---|---|---|---|
+| Intro, 4.1 s from the first picture | 60.0, 0 of 988 | 60.0, 0 of 984 | 16.8 / 17.3 to 17.6 ms | 43 | 57,793 |
+| Idle sweep, pointer never moved | 60.0, 0 of 724 | 60.0, 0 of 720 | 16.7 to 16.8 / 17.6 to 17.7 ms | 43 | 57,822 |
+| Pointer crossing the casing (lens moving) | 60.0, 0 of 724 | 60.0, 0 of 720 | 16.7 to 16.8 / 16.8 to 17.2 ms | 67 | 96,126 |
+| A part outlined (pointer on its row, lens resting) | 60.0, 0 of 724 | 60.0, 0 of 722 | 16.7 to 16.8 / 17.5 to 17.7 ms | 65 | 96,113 |
+
+An empty page ran at 60.0 fps in both modes. The longest single frame was 17.8 ms.
+
+**Frame limit and vsync off** (headless), how much room there is:
+
+| State | Frames per second, by round | p95 frame (ms), by round |
+|---|---|---|
+| Intro | 114.8, 114.8, 114.2, 114.9 | 27.6, 13.1, 13.0, 13.4 |
+| Idle sweep | 133.6, 101.1, 100.5, 101.4 | 11.9, 13.3, 11.0, 17.0 |
+| Lens moving | 126.0, 88.8, 88.2, 88.8 | 26.1, 25.8, 26.3, 26.7 |
+| Part outlined | 93.3, 93.3, 91.6, 93.2 | 26.3, 14.6, 26.6, 26.2 |
+
+- With the limit off there were again single stalls of about 1.6 to 2 s (as in step 10). With the normal limit none appeared. The empty-page control read 57.1 fps here, so it is no yardstick in this mode.
+- **Still not measured: any Intel or AMD GPU, and any Windows machine.**

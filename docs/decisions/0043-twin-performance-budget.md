@@ -32,6 +32,8 @@ Measured on an Apple M1 with the production build (method and limits in `docs/pe
 | Frames per second with the frame limit off (mean) | 60 | 101.7 | 100.2 | 76.6 |
 | Slowest 5% of frames take at least | 16.7 ms | 10.9 ms | 17.7 ms | 20.1 ms |
 
+**Measured again in step 11 (2026-12-25) on mains power**, on the finished twin with the X-ray lens, outline and idle sweep: 60.0 fps with no late frames in the intro, idle, lens-moving and part-outlined states, headless and in a real window, at most 67 draw calls and 96,126 triangles (`docs/performance.md`, "Twin frame rate on mains power"). With the frame limit off the means are 88 fps or more, and the slowest 5% of frames are still above 16.7 ms in some states.
+
 three.js gets its own chunk (746 kB, 188 kB gzip). It loads only on `/twin`. The size warning in `vite.config.ts` moved from 700 to 800 kB, because React Three Fiber registers the whole library and it cannot be cut further.
 
 ## Why this is the best choice here
