@@ -73,6 +73,7 @@ function EngineRoute({ raw }: { raw: string | undefined }) {
     subtitle: engine
       ? `${departure ? 'Final state · cycle' : 'Cycle'} ${engine.cycle} of ${engine.totalCycles} · predicted RUL ${formatCycles(engine.rul, engine.rulAtCap)}`
       : undefined,
+    range: valid && found.kind !== 'absent', // the RUL and sensor charts follow it; an unknown engine has none
   })
 
   if (!valid) return <NotInFleet title="That is not an engine number" description={`"${raw}" is not an engine id. Engines are numbered from 1.`} />

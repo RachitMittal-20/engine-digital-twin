@@ -6,6 +6,7 @@ import type { ComponentId, ComponentsInfo } from '../../api/types'
 import { GlassCard } from '../../components/GlassCard'
 import { SectionHeader } from '../../components/SectionHeader'
 import { cn } from '../../lib/cn'
+import { spokenPartName } from '../../lib/fleetMetrics'
 import { formatNumber } from '../../lib/format'
 import { FinalStateTag } from './DepartedBanner'
 
@@ -39,7 +40,8 @@ export function ComponentBars({ scores, info, selected, onSelect, final }: Compo
               <button
                 type="button"
                 aria-pressed={active}
-                aria-label={`${c.label}, health ${formatNumber(score, 0)} of 100, ${role}`}
+                // Starts with the printed name, so voice control can use it, then spells the part out.
+                aria-label={`${spokenPartName(c.name, c.label)}, health ${formatNumber(score, 0)} of 100, ${role}`}
                 onClick={() => onSelect(c.id)}
                 className={cn(
                   'flex w-full flex-col gap-1.5 rounded-inner px-3 py-2 text-left ring-1 ring-inset transition-colors duration-(--motion-fast)',

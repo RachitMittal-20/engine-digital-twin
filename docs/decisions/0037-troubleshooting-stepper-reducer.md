@@ -4,7 +4,7 @@
 - **Status:** Accepted
 
 ## Context
-The server already runs guided troubleshooting (step 6): `GET /api/troubleshoot/{engineId}/{component}` starts a session, answers the steps the sensor data can answer, and stops at the first step a person must answer; `POST /api/troubleshoot/{sessionId}/answer {answer, nodeId}` answers it. The session is a snapshot frozen at the cycle where it started. The panel must show the steps with their evidence, ask Yes or No, and end on a recommended action. Awkward cases: the user changes component while a request is in flight; a double click; a session that has expired (404) or a stale `nodeId` (409).
+The server already runs guided troubleshooting (step 5): `GET /api/troubleshoot/{engineId}/{component}` starts a session, answers the steps the sensor data can answer, and stops at the first step a person must answer; `POST /api/troubleshoot/{sessionId}/answer {answer, nodeId}` answers it. The session is a snapshot frozen at the cycle where it started. The panel must show the steps with their evidence, ask Yes or No, and end on a recommended action. Awkward cases: the user changes component while a request is in flight; a double click; a session that has expired (404) or a stale `nodeId` (409).
 
 ## Options considered
 | Option | For | Against |

@@ -31,9 +31,9 @@ export function EngineCard({ engine, rul, worst }: EngineCardProps) {
     <Link to={`/engines/${engine.id}`} className="group block h-full rounded-card">
       <GlassCard as="article" padding="sm" className="flex h-full flex-col gap-3 transition-colors group-hover:glass-raised">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-h3 font-semibold text-ink-1">
+          <h2 className="text-h3 font-semibold text-ink-1">
             Engine <span className="num">{engine.id}</span>
-          </h3>
+          </h2>
           <StatusPill status={engine.status} size="sm" />
         </div>
 

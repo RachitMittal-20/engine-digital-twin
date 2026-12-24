@@ -45,7 +45,7 @@ Contrast was computed by `web/src/lib/tokens.test.ts`, which reads `tokens.css` 
 - **Page:** plain `--bg-0`.
 - **Worst glass:** the glass layers (scrim, tints, and the brightest fill, white at 8.5%) over each glow at its peak. The teal glow is the worst one, because teal is the brightest of the three. With no blur, this composite is exactly what the browser draws.
 - **Stage glass (`glass-stage`):** the denser scrim over pure white, the brightest thing the 3D engine can put behind a panel. All three inks must pass (ADR-0044).
-- **Bare page under a glow:** each glow at its peak with no card in between. Only `--ink-1` and `--ink-2` are allowed there. That covers the TopBar title and subtitle, and page-section titles and descriptions (`SectionHeader` at level 2 uses `--ink-2` for its description for this reason).
+- **Bare page under a glow:** each glow at its peak with no card in between. Only `--ink-1` and `--ink-2` are allowed there. That covers the TopBar title and subtitle, and page-section titles and descriptions (`SectionHeader` with `size="page"` uses `--ink-2` for its description for this reason).
 
 | Token | Value | Use | On page | On worst glass | Bare, under a glow |
 |---|---|---|---|---|---|
@@ -152,8 +152,8 @@ Each component is in its own file in `web/src/components/`. A comment at the top
 |---|---|
 | `AppShell` | Page backdrop with glows, the `Sidebar`, the `TopBar` and the routed page. Includes a skip link. |
 | `Sidebar` | Our logo mark (`LogoMark`), the groups Monitor (Overview, Fleet, Digital twin) and Act (Maintenance), and in development builds a Design system link at the foot (ADR-0052). The active item has a sliding glass pill. Live badges: Critical engines on Fleet, Immediate and High services on Maintenance. Collapses to a 72px icon rail below 1024px. |
-| `TopBar` | Page title and subtitle (set by each page through `usePageHeader`), the `TimeRangePill`, the `LiveIndicator` and the page's export button. |
-| `SegmentedControl` | A row of options on native radio inputs, with a sliding pill on the chosen one. Optional icons, and a visible label (`showLegend`) next to an always-present legend for screen readers. Used for the chart toggle, the Fleet status filter and the sort. |
+| `TopBar` | Page title and subtitle (set by each page through `usePageHeader`), the `TimeRangePill` on pages whose charts follow it (Overview, Engine, Digital twin), the `LiveIndicator` and the page's export button. |
+| `SegmentedControl` | A row of options on native radio inputs, with a sliding pill on the chosen one. Optional icons, and a visible label (`showLegend`) next to an always-present legend for screen readers. On a narrow screen the options wrap inside the pill. Used for the chart toggle, the Fleet status filter and the sort. |
 | `TimeRangePill` | 50 cycles / 200 cycles / All, built on `SegmentedControl`. Persisted in localStorage. |
 | `Select` | A native `<select>` in glass, with a real `<label>` and a chevron. Used for the Fleet part filter. |
 | `LiveIndicator` | Connection state: Live (with speed), Stale (no snapshot for 3 tick intervals), Connecting, Reconnecting, or Offline with a retry countdown. Changes are announced in a polite live region. |
@@ -172,7 +172,7 @@ Each component is in its own file in `web/src/components/`. A comment at the top
 | `BarList` | Horizontal bars in HTML, grouped under small headings, with the value as text at the end of each row. Used for "Degradation by component". |
 | `DataTable` | A real `<table>` with typed columns and optional row clicks. Used for "Priority engines". |
 | `HeatGrid` | A real `<table>` on the heat ramp, with the value in every cell, a fixed readout line for the hovered or focused cell, a legend, row tags ("derived") and a ringed highlighted row. |
-| `SectionHeader` | Title, one-line description and actions on the right. |
+| `SectionHeader` | Title, one-line description and actions on the right. `level` sets the heading level only (2 for a card directly under the page title, 3 below an h2), so no level is skipped; `size` sets the look. |
 | `EmptyState` | Icon, a statement of why there is nothing to show, and the next step. The `error` tone uses `role="alert"`. |
 | `Skeleton`, `SkeletonText`, `KpiCardSkeleton`, `ChartCardSkeleton`, `TableSkeleton`, `EngineCardSkeleton`, `GaugeCardSkeleton` | Placeholders shaped like what is loading. The pulse stops under reduced motion. |
 | `Button` | Variants: primary (one per screen), glass, ghost. `href` renders a link, `to` renders a router link. |
@@ -206,6 +206,7 @@ Each component is in its own file in `web/src/components/`. A comment at the top
   - Without `?engine=`, or with one that is not in the fleet, it opens on an engine with a glowing root-cause part that stays a while; an outdated link also gets a 4 s notice. 4 s after a service it moves on to the next one, with the Engine page's banner floating over the stage meanwhile (ADR-0045).
 - **Maintenance (`/maintenance`):**
   - Upcoming services by day (5) beside services due per day, stacked by priority (7). The full plan table below, with CSV export in the TopBar.
+- **A page that cannot load, or that throws:** `RouteErrorPage`, inside the shell, with a Reload button (ADR-0053).
 - Every link opens its page at the top. Back returns to the previous scroll position.
 
 ## Charts

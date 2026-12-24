@@ -1,12 +1,12 @@
 # Engine Digital Twin
 
-![Engine Digital Twin: the 3D twin and the fleet dashboard](docs/img/hero.png)
+![The 3D twin page for a Critical engine: an X-ray lens over the high-pressure compressor (HPC), which glows red inside the casing](docs/img/hero.png)
 
 A health-monitoring demo for a fleet of turbofan engines. It replays NASA's **simulated** C-MAPSS sensor data as a live feed, predicts each engine's remaining useful life with a model trained in Python and run by a C# service, ranks the engines for maintenance, guides a technician through troubleshooting, and shows it all on a live dashboard with an interactive 3D engine whose parts glow by their health.
 
 | | |
 |---|---|
-| ![The 3D twin: the camera pulls back, then an X-ray lens shows the parts inside](docs/img/twin.gif) | ![The fleet overview dashboard](docs/img/dashboard.png) |
+| ![The 3D twin: an X-ray lens sweeps along the closed casing, from the fan past the HPC to the turbines](docs/img/twin.gif) | ![The fleet overview dashboard](docs/img/dashboard.png) |
 
 ## What it does
 

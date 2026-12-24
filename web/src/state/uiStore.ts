@@ -2,7 +2,8 @@
 // components that only care about the UI, and so the time range can persist in localStorage without server data.
 //   range  : the TopBar's time-range pill; charts read it (step 7+). Persisted.
 //   immersive : hides the sidebar and the top bar while the twin's opening shot plays (ADR-0047). Not persisted.
-//   header : title, subtitle and export action of the current page; set by usePageHeader, drawn by AppShell's TopBar.
+//   header : title, subtitle, export action and whether the time range applies, for the current page; set by
+//            usePageHeader, drawn by AppShell's TopBar.
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
@@ -28,6 +29,8 @@ export interface PageHeader {
   title: string
   subtitle?: string
   exportAction?: ExportAction
+  /** True on pages whose charts follow the time range. Without it the TopBar leaves the pill out, so it is never a dead control. */
+  range?: boolean
 }
 
 interface UiStore {
@@ -63,9 +66,9 @@ export const useUiStore = create<UiStore>()(
  */
 export function usePageHeader(header: PageHeader): void {
   const setHeader = useUiStore((s) => s.setHeader)
-  const { title, subtitle, exportAction } = header
+  const { title, subtitle, exportAction, range } = header
   useEffect(() => {
-    setHeader({ title, subtitle, exportAction })
+    setHeader({ title, subtitle, exportAction, range })
     document.title = title ? `${title} | Engine Twin` : 'Engine Twin'
-  }, [setHeader, title, subtitle, exportAction])
+  }, [setHeader, title, subtitle, exportAction, range])
 }

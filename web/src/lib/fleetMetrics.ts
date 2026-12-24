@@ -143,6 +143,14 @@ export function componentName(info: ComponentsInfo | null, id: ComponentId): str
 }
 
 /**
+ * A part's name for an accessible label: "LPC — Low-pressure compressor". It starts with the name printed on the button,
+ * so a person using voice control can say what they see; a part whose two names are the same is named once.
+ */
+export function spokenPartName(name: string, label: string): string {
+  return name === label ? name : `${name} — ${label}`
+}
+
+/**
  * The lowest-scoring ROOT-CAUSE candidate of one engine (Fan or HPC in FD003): what "worst component" means since
  * ADR-0015. Ties go to gas-path order. Null until component roles are known.
  */

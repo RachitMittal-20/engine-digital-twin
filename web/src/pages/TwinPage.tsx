@@ -88,7 +88,8 @@ export function TwinPage() {
     return () => clearTimeout(timer)
   }, [servicedId, show])
 
-  usePageHeader({ title: 'Engine Digital Twin', subtitle: engine ? `Engine ${engine.id} · stylised model of a simulated turbofan, not a real engine design` : 'Stylised model of a simulated turbofan, not a real engine design' })
+  // range: the sensor charts in the drawer follow it.
+  usePageHeader({ title: 'Engine Digital Twin', range: true, subtitle: engine ? `Engine ${engine.id} · stylised model of a simulated turbofan, not a real engine design` : 'Stylised model of a simulated turbofan, not a real engine design' })
 
   // ---- What the person is looking at ----
   const [hovered, setHovered] = useState<ComponentId | null>(null) // under the pointer in 3D: outline and tooltip

@@ -31,6 +31,7 @@ export function OverviewPage() {
       attention === null
         ? 'Waiting for the live fleet'
         : `${attention} ${attention === 1 ? 'engine needs' : 'engines need'} attention · ${fleetSize} engines replaying the FD003 test set`,
+    range: true, // the hero chart follows it
   })
 
   if (!ready) return <OverviewSkeleton />

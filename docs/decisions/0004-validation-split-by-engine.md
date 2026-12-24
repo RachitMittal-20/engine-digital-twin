@@ -22,7 +22,7 @@ Option A. Run 5-fold `GroupKFold` with `groups = unit id` over every training ro
 The leakage risk comes from how C-MAPSS is built (many correlated rows per engine) and from our window features, so the split must follow engine boundaries. Of the engine-level options, five folds give each model a mean and a fold-to-fold spread (`rmse_std` in `ml/artifacts/metrics.json`). That spread lets us say whether the gap between two models is meaningful, which a single 80/20 split cannot. Keeping the test set out of selection keeps the number we show the panel honest.
 
 ## Trade-offs we accept
-- CV RMSE and test RMSE measure different things. CV scores every cycle of each held-out engine, and many of those rows sit on the flat, capped part of the target, which is easy to predict. The test set scores one late-life point per engine. The two numbers are therefore not interchangeable: the selected model scores 11.14 in CV and 14.53 on test (`metrics.json`). The README explains this.
+- CV RMSE and test RMSE measure different things. CV scores every cycle of each held-out engine, and many of those rows sit on the flat, capped part of the target, which is easy to predict. The test set scores one late-life point per engine. The two numbers are therefore not interchangeable: the selected model scores 11.51 in CV and 15.63 on test (`metrics.json`; corrected 2026-12-25: this record first quoted 11.14 and 14.53, from before the ADR-0010 retrain). The README explains this.
 - Hyperparameters were fixed in advance, not tuned with nested CV, to fit the time box. CV is used only to rank four fixed models.
 - `GroupKFold` without shuffling gives one deterministic grouping. A different grouping would move the fold numbers a little.
 

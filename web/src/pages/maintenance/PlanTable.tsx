@@ -64,6 +64,7 @@ export function PlanTable({ items, tick, margin, exportError }: { items: Service
   return (
     <GlassCard className="flex flex-col gap-4">
       <SectionHeader
+        level={2}
         title="Service plan"
         description={`All ${items.length} running engines, ${margin}-cycle safety margin, as of tick ${tick}. Planned dates are an estimate from a point prediction with no interval.`}
       />

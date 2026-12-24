@@ -30,7 +30,7 @@ export function DegradationCard() {
 
   return (
     <GlassCard className="flex h-full flex-col gap-4">
-      <SectionHeader title="Degradation by component" description={d ? `Engines out of ${d.running} running` : 'Engines per part'} />
+      <SectionHeader level={2} title="Degradation by component" description={d ? `Engines out of ${d.running} running` : 'Engines per part'} />
       {d ? (
         <BarList
           max={d.running}

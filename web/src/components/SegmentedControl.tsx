@@ -1,7 +1,7 @@
 // One choice out of a few, as a glass pill with a sliding highlight. Built on native radio inputs inside a fieldset,
 // so arrow keys, Tab and screen readers work with no extra code; the moving pill is a shared-layout animation (instant
 // under reduced motion via MotionConfig in main.tsx). Used by TimeRangePill, the Overview chart toggle and the Fleet
-// filters and sort (step 7). The legend is the accessible group name; show it with `showLegend` where a label helps.
+// filters and sort (step 7). On a narrow screen the options wrap onto a second row inside the pill. The legend is the accessible group name; show it with `showLegend` where a label helps.
 import { motion } from 'framer-motion'
 import type { LucideIcon } from 'lucide-react'
 import { useId } from 'react'
@@ -29,7 +29,7 @@ export interface SegmentedControlProps<T extends string> {
 export function SegmentedControl<T extends string>({ legend, options, value, onChange, showLegend = false, className }: SegmentedControlProps<T>) {
   const name = useId()
   return (
-    <fieldset className={cn('inline-flex items-center gap-2', className)}>
+    <fieldset className={cn('inline-flex min-w-0 max-w-full flex-wrap items-center gap-2', className)}>
       {/* The legend names the group for assistive tech; a rendered <legend> lays out unreliably in a flex fieldset,
           so the visible label is a separate, aria-hidden span. */}
       <legend className="sr-only">{legend}</legend>
@@ -38,7 +38,8 @@ export function SegmentedControl<T extends string>({ legend, options, value, onC
           {legend}
         </span>
       )}
-      <div className="glass inline-flex h-9 items-center rounded-pill p-1">
+      {/* The radius is half the one-row height (h-9): a pill on one row, a rounded box when the options wrap. */}
+      <div className="glass inline-flex min-h-9 max-w-full flex-wrap items-center rounded-[1.125rem] p-1">
         {options.map((option) => {
           const selected = option.value === value
           const Icon = option.icon

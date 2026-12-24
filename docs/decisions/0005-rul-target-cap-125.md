@@ -25,7 +25,7 @@ Option B: `RUL_target = min(cycles to failure, 125)`. Predictions are clamped to
 - Option D would be more principled, but it adds a second model to keep in parity with C#.
 
 ## Trade-offs we accept
-- 15 of the 100 test engines have a true RUL above 125. The highest is 145 (`test_evaluation` in `ml/artifacts/metrics.json`). A capped model cannot reach these values, so we report RMSE against the official uncapped truth (primary, 14.53 for the selected model) and against truth capped at 125 (secondary, 13.01). Both numbers are in `metrics.json`.
+- 15 of the 100 test engines have a true RUL above 125. The highest is 145 (`test_evaluation` in `ml/artifacts/metrics.json`). A capped model cannot reach these values, so we report RMSE against the official uncapped truth (primary, 15.63 for the selected model) and against truth capped at 125 (secondary, 14.26). Both numbers are in `metrics.json` (corrected 2026-12-25: this record first quoted 14.53 and 13.01, from before the ADR-0010 retrain).
 - The cap is a modelling assumption, not a property of the engines. The UI must not present 125 as a measured lifetime.
 - The cap value was not tuned for FD003.
 

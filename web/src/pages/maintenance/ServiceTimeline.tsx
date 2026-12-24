@@ -19,6 +19,7 @@ export function ServiceTimeline({ timeline }: { timeline: Timeline }) {
   return (
     <GlassCard className="flex h-full flex-col gap-4">
       <SectionHeader
+        level={2}
         title="Upcoming services"
         description={`Next ${HORIZON_DAYS} days, by the planner's service date`}
       />
@@ -37,12 +38,12 @@ export function ServiceTimeline({ timeline }: { timeline: Timeline }) {
         >
           {busy.map((day) => (
             <section key={day.dayIndex} aria-label={day.label}>
-              <h4 className="flex items-baseline justify-between text-label font-medium text-ink-2">
+              <h3 className="flex items-baseline justify-between text-label font-medium text-ink-2">
                 <span>{day.label}</span>
                 <span className="num text-caption text-ink-3">
                   {day.items.length} {day.items.length === 1 ? 'service' : 'services'}
                 </span>
-              </h4>
+              </h3>
               <ul className="mt-2 flex flex-col gap-2">
                 {day.items.map((item) => {
                   const atCap = item.predictedRul >= RUL_CAP

@@ -33,6 +33,7 @@ export function ComponentHeatCard({ engines, info, highlighted }: ComponentHeatC
   return (
     <GlassCard className="flex flex-col gap-4">
       <SectionHeader
+        level={2}
         title="Component health map"
         description={`Each part of the ${engines.length} engines shown above, in the same order. Brighter means more degraded.`}
       />
@@ -49,7 +50,8 @@ export function ComponentHeatCard({ engines, info, highlighted }: ComponentHeatC
             id: String(e.id),
             name: `Engine ${e.id}`,
             header: (
-              <Link to={`/engines/${e.id}`} className="rounded-control px-1 hover:text-ink-1">
+              // The visible text is only the number, so the label says what it is a number of.
+              <Link to={`/engines/${e.id}`} aria-label={`Engine ${e.id}`} className="rounded-control px-1 hover:text-ink-1">
                 {e.id}
               </Link>
             ),

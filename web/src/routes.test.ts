@@ -26,7 +26,9 @@ describe('navigation', () => {
     }
   })
 
-  it('leaves the placeholder page out of the bundle', () => {
-    expect(router).not.toMatch(/import[^\n]*PlaceholderPage/)
+  it('catches page errors inside the shell with a screen from the first download', () => {
+    // ADR-0053: without errorElement, React Router replaces the whole app with its developer error screen.
+    expect(router).toContain('errorElement: <RouteErrorPage />')
+    expect(router).toMatch(/^import \{ RouteErrorPage \}/m)
   })
 })

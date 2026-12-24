@@ -1,7 +1,7 @@
 # ADR-0043: Performance budget of the 3D twin and how it is kept
 
 - **Date:** 2026-12-24
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0054 (only the trade-off that the `THREE.Clock` warning cannot be fixed from here)
 
 ## Context
 The plan sets 60 fps on an integrated GPU and under 150 draw calls. The page also runs live charts and a SignalR feed, and the demo may run on a laptop on battery. The engine has hundreds of blades, plus bloom, an outline and antialiasing.

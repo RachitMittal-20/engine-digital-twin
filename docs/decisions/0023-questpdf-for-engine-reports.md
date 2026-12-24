@@ -1,7 +1,7 @@
 # ADR-0023: QuestPDF (Community licence) for the engine report, with charts drawn as SVG
 
 - **Date:** 2026-12-22
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0024 (only the trade-off "History is only what the replay has recorded": history is now back-filled from cycle 1 and 500 cycles are kept)
 
 ## Context
 `GET /api/engines/{id}/report.pdf` must return a one-engine report: header with engine id and generated time, health and RUL summary, status, component table, anomaly list, maintenance recommendation, two small charts, and a footer with model metrics and the dataset disclaimer. It runs inside the C# service (the JD asks for C# and deployed analytics), which ships as a self-contained Windows executable (ADR-0001) and is developed on a Mac. It has to work offline.

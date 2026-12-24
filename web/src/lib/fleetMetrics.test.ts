@@ -14,6 +14,7 @@ import {
   livePlan,
   priorityRows,
   reasonWithRul,
+  spokenPartName,
   heatStep,
   needsAttention,
   rangeCycles,
@@ -111,6 +112,11 @@ describe('availability', () => {
 })
 
 describe('components (ADR-0015)', () => {
+  it('starts a spoken part name with the printed one, and does not say one name twice', () => {
+    expect(spokenPartName('LPC', 'Low-pressure compressor')).toBe('LPC — Low-pressure compressor')
+    expect(spokenPartName('Fan', 'Fan')).toBe('Fan')
+  })
+
   it('names only a root-cause candidate as worst, even when a derived part scores lower', () => {
     expect(worstRootCause(engine(1, {}, { Combustor: 5, Fan: 60, Hpc: 50 }).components, INFO)).toEqual({ id: 'Hpc', name: 'HPC', score: 50 })
     expect(worstRootCause(engine(1).components, null)).toBeNull()

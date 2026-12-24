@@ -23,7 +23,7 @@ export function AvailabilityCard() {
 
   return (
     <GlassCard className="flex h-full flex-col gap-4">
-      <SectionHeader title="Fleet availability" description="Engines running and not Critical" />
+      <SectionHeader level={2} title="Fleet availability" description="Engines running and not Critical" />
       <div className="flex flex-1 items-center justify-center py-2">
         <RadialGauge
           value={a.fraction * 100}

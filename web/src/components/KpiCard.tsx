@@ -40,9 +40,9 @@ export function KpiCard({ icon: Icon, label, value, unit, delta, caption, trend,
           >
             <Icon className="size-4" strokeWidth={1.75} />
           </span>
-          <h3 className="truncate text-label font-medium text-ink-2" title={label}>
+          <h2 className="truncate text-label font-medium text-ink-2" title={label}>
             {label}
-          </h3>
+          </h2>
         </div>
         {delta && <DeltaPill {...delta} className="shrink-0" />}
       </div>

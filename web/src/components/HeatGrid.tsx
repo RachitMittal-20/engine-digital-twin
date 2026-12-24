@@ -67,12 +67,13 @@ export function HeatGrid({ caption, rows, columns, value, step, format, describe
         <p aria-hidden className="h-5 min-w-0 truncate text-label text-ink-2">
           {readout}
         </p>
-        <div className="flex items-center gap-2 text-caption text-ink-3">
+        {/* Wraps, with smaller swatches, so the legend fits a 320px screen. */}
+        <div className="flex flex-wrap items-center gap-2 text-caption text-ink-3">
           <span>{legendTitle}</span>
           <ul className="flex items-center gap-0.5">
             {legend.map((l) => (
               <li key={l.step} className="flex flex-col items-center gap-1">
-                <span aria-hidden className={cn('h-3 w-9 rounded-sm', STEP[l.step])} />
+                <span aria-hidden className={cn('h-3 w-7 rounded-sm sm:w-9', STEP[l.step])} />
                 <span className="num">{l.label}</span>
               </li>
             ))}

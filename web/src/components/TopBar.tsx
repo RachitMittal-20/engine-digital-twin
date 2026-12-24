@@ -1,5 +1,6 @@
 // The bar above every page: page title and subtitle (from uiStore.header, set by usePageHeader), the time-range
-// pill, the live indicator and the page's export button. Rendered by AppShell; the styleguide also shows it alone.
+// pill on pages whose charts follow it (header.range), the live indicator and the page's export button.
+// Rendered by AppShell.
 import { Download } from 'lucide-react'
 import type { PageHeader } from '../state/uiStore'
 import { cn } from '../lib/cn'
@@ -9,13 +10,11 @@ import { TimeRangePill } from './TimeRangePill'
 
 export interface TopBarProps {
   header: PageHeader
-  /** Hide the range pill on pages without charts. */
-  showRange?: boolean
   className?: string
 }
 
-export function TopBar({ header, showRange = true, className }: TopBarProps) {
-  const { title, subtitle, exportAction } = header
+export function TopBar({ header, className }: TopBarProps) {
+  const { title, subtitle, exportAction, range } = header
   return (
     <header className={cn('flex flex-wrap items-end justify-between gap-x-6 gap-y-4', className)}>
       <div className="min-w-0">
@@ -23,7 +22,7 @@ export function TopBar({ header, showRange = true, className }: TopBarProps) {
         {subtitle && <p className="mt-1 text-body text-ink-2">{subtitle}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {showRange && <TimeRangePill />}
+        {range && <TimeRangePill />}
         <LiveIndicator />
         {exportAction &&
           (exportAction.href !== undefined ? (

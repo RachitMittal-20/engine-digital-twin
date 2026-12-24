@@ -1,7 +1,7 @@
 # ADR-0025: ECharts (modular import) for dashboard charts
 
 - **Date:** 2026-12-23
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0032 (only the animation rule: ECharts animation is off for everyone, not only under reduced motion)
 
 ## Context
 The dashboard (step 7 onwards) needs line and area charts that update live (a new point every 750 ms, or every 37.5 ms at 20x), a fleet trend with a reference line, horizontal bars, and crosshair tooltips styled to the dark glass look. The JD asks for dashboards, and the panel will judge both the look and whether the charts stay smooth. One person builds this in about two days, in React with TypeScript strict. A chart must also be accessible: a text description and a data table.

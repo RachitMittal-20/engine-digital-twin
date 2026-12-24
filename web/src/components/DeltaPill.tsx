@@ -1,6 +1,7 @@
 // A signed change as a small pill: arrow + "+4.2" (+ optional unit). Colour = direction x whether up is good, so a
 // falling RUL reads red and a falling anomaly count reads green. The arrow and the sign carry the meaning without
-// colour; the aria-label says it in words. Used by KpiCard.
+// colour; the aria-label says it in words, with role="img" because a plain <span> may not carry a label (some screen
+// readers skip it). Used by KpiCard.
 import { ArrowDownRight, ArrowRight, ArrowUpRight } from 'lucide-react'
 import { cn } from '../lib/cn'
 import { formatSigned } from '../lib/format'
@@ -28,6 +29,7 @@ export function DeltaPill({ value, goodDirection, digits = 1, unit = '', compare
 
   return (
     <span
+      role="img"
       aria-label={`${words}${verdict}${comparedTo ? ` versus ${comparedTo}` : ''}`}
       className={cn(
         'num inline-flex h-6 items-center gap-0.5 rounded-pill px-2 text-caption font-medium ring-1 ring-inset',

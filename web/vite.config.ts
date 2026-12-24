@@ -1,17 +1,47 @@
 /// <reference types="vitest/config" />
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { fileURLToPath } from 'node:url'
+import { defineConfig, type Plugin } from 'vite'
 
 // Where the ASP.NET Core API listens in development (server/src/EngineTwin.Api/Properties/launchSettings.json).
 // Port 5080, not 5000: macOS uses 5000 for AirPlay Receiver. Override with API_TARGET=http://host:port npm run dev.
 const apiTarget = process.env.API_TARGET ?? 'http://localhost:5080'
 
+// React Three Fiber creates a THREE.Clock, which three.js has deprecated. This swaps that one constructor for FrameClock
+// (src/twin/frameClock.ts), which is built on THREE.Timer (ADR-0054). It runs in the production build and, through
+// optimizeDeps, when the dev server prepares its packages. If a fiber update no longer has the line, the build stops
+// and says so: then this plugin and frameClock.ts can probably go.
+function fiberFrameClock(): Plugin {
+  // Forward slashes, so the import also works when the release is built on Windows.
+  const frameClock = fileURLToPath(new URL('./src/twin/frameClock.ts', import.meta.url)).replaceAll('\\', '/')
+  const call = 'new THREE.Clock()'
+  let sawFiber = false
+  let replaced = false
+  return {
+    name: 'fiber-frame-clock',
+    transform(code, id) {
+      if (!/node_modules[\\/]@react-three[\\/]fiber[\\/]/.test(id)) return null
+      sawFiber = true
+      if (!code.includes(call)) return null
+      replaced = true
+      // Added at the end of the file, on its last line, so the lines of the package keep their numbers.
+      return { code: `${code.replaceAll(call, 'new FrameClock()')}\nimport { FrameClock } from ${JSON.stringify(frameClock)};\n`, map: null }
+    },
+    buildEnd(error) {
+      if (!error && sawFiber && !replaced) this.error(`@react-three/fiber no longer contains "${call}": see ADR-0054.`)
+    },
+  }
+}
+
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(), // Tailwind v4: reads @theme from src/styles/index.css, no tailwind.config.js
+    fiberFrameClock(),
   ],
+  // The dev server bundles packages once, outside the plugins above, so the swap is named here too.
+  optimizeDeps: { rolldownOptions: { plugins: [fiberFrameClock()] } },
   server: {
     port: 5173,
     strictPort: true, // the API's dev CORS list names 5173 (ADR-0020); fail loudly instead of drifting to 5174

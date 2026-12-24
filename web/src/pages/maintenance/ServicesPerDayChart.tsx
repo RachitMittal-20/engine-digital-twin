@@ -47,7 +47,7 @@ export function ServicesPerDayChart({ timeline }: { timeline: Timeline }) {
 
   return (
     <GlassCard className="flex h-full flex-col gap-4">
-      <SectionHeader title="Services due per day" description="Engines by planned service day, stacked by priority" />
+      <SectionHeader level={2} title="Services due per day" description="Engines by planned service day, stacked by priority" />
       <EChart option={chart.option} height={PLOT_HEIGHT} description={chart.description} table={chart.table} />
     </GlassCard>
   )

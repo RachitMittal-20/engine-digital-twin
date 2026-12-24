@@ -4,7 +4,7 @@
 import type { ComponentId, ComponentRole, ComponentsInfo } from '../../api/types'
 import { GlassCard } from '../../components/GlassCard'
 import { cn } from '../../lib/cn'
-import { componentName } from '../../lib/fleetMetrics'
+import { componentName, spokenPartName } from '../../lib/fleetMetrics'
 import { formatNumber } from '../../lib/format'
 import { STATUS } from '../../lib/status'
 import { COMPONENT_IDS } from '../../twin/engineLayout'
@@ -30,14 +30,16 @@ export function ComponentList({ scores, info, roles, selected, onSelect, onPoint
         {COMPONENT_IDS.map((id) => {
           const score = scores[id]
           const status = STATUS[componentStatus(score)]
-          const label = info?.components.find((c) => c.id === id)?.label ?? id
+          const name = componentName(info, id)
+          const label = info?.components.find((c) => c.id === id)?.label ?? name
           return (
             <li key={id}>
               <button
                 id={partButtonId(id)}
                 type="button"
                 aria-pressed={selected === id}
-                aria-label={`${label}: health ${formatNumber(score, 0)} of 100, ${status.label}. ${roleText(roles[id], score)}`}
+                // Starts with the printed name, so voice control can use it, then spells the part out.
+                aria-label={`${spokenPartName(name, label)}: health ${formatNumber(score, 0)} of 100, ${status.label}. ${roleText(roles[id], score)}`}
                 onClick={() => onSelect(id)}
                 onPointerEnter={() => onPoint(id)}
                 onPointerLeave={() => onPoint(null)}
@@ -50,7 +52,7 @@ export function ComponentList({ scores, info, roles, selected, onSelect, onPoint
               >
                 <span aria-hidden className="size-2 rounded-pill" style={{ background: `var(${status.color})` }} />
                 <span className="truncate text-ink-1">
-                  {componentName(info, id)}
+                  {name}
                   <span className="ml-1.5 text-caption text-ink-3">{roles[id] === 'Derived' ? 'derived' : 'root cause'}</span>
                 </span>
                 <span className="text-caption text-ink-3">{status.label}</span>

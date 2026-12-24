@@ -48,7 +48,7 @@ export function EngineHeader({ engine, plan, final }: EngineHeaderProps) {
           label="Health"
           value={formatNumber(engine.health, 1)}
           unit="/ 100"
-          caption="Model RUL plus active anomalies (ADR-0013)"
+          caption="Model RUL plus active anomalies"
         />
         <StatTile
           label="Predicted RUL"

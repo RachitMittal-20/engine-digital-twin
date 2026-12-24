@@ -26,9 +26,9 @@ This folder holds the architecture decision records (ADRs) for Engine Digital Tw
 | [0020](0020-openapi-swagger-and-dev-cors.md) | OpenAPI and Swagger UI, and CORS, in Development only | Step 4 | Accepted |
 | [0021](0021-rotate-in-a-fresh-engine-when-one-finishes.md) | Rotate in a fresh test engine when one finishes; aim for the emptiest ladder rung | Step 4 follow-up | Superseded by ADR-0039 (in part) |
 | [0022](0022-troubleshooting-decision-trees-in-json.md) | Troubleshooting trees as a JSON data file with a generic walker and a fixed rule vocabulary | Step 5 | Accepted |
-| [0023](0023-questpdf-for-engine-reports.md) | QuestPDF (Community licence) for the engine report, with charts drawn as SVG | Step 5 | Accepted |
+| [0023](0023-questpdf-for-engine-reports.md) | QuestPDF (Community licence) for the engine report, with charts drawn as SVG | Step 5 | Superseded by ADR-0024 (in part) |
 | [0024](0024-backfill-history-when-an-engine-joins.md) | Back-fill an engine's history from cycle 1 when it joins, in one batched call; keep 500 cycles | Step 5 follow-up | Accepted |
-| [0025](0025-echarts-for-dashboard-charts.md) | ECharts (modular import) for dashboard charts | Step 6 | Accepted |
+| [0025](0025-echarts-for-dashboard-charts.md) | ECharts (modular import) for dashboard charts | Step 6 | Superseded by ADR-0032 (in part) |
 | [0026](0026-zustand-store-shape.md) | Two Zustand stores: live fleet (owns the SignalR connection) and UI | Step 6 | Superseded by ADR-0030 (in part) and ADR-0034 (in part) |
 | [0027](0027-ibm-plex-sans-and-mono.md) | IBM Plex Sans for the UI and IBM Plex Mono for numbers, self-hosted | Step 6 | Accepted |
 | [0028](0028-strong-glows-with-a-scrim-under-glass.md) | Doubled page glows, with a dark scrim under glass and lighter inks so text stays AA | Step 6 | Accepted |
@@ -46,7 +46,7 @@ This folder holds the architecture decision records (ADRs) for Engine Digital Tw
 | [0040](0040-priority-colours-encode-urgency.md) | Priority colours encode urgency: red, amber, violet, grey, with every pair checked for colour blindness | Step 8 follow-up | Accepted |
 | [0041](0041-procedural-turbofan-model.md) | Build the turbofan procedurally instead of using a downloaded model | Step 9 | Accepted |
 | [0042](0042-emissive-health-encoding.md) | Part health only as light from inside bare metal: none when Healthy, half as strong for derived parts | Step 9 | Accepted |
-| [0043](0043-twin-performance-budget.md) | Performance budget of the 3D twin: instancing, a pixel ratio that only drops when it helps, measured results | Step 9 | Accepted |
+| [0043](0043-twin-performance-budget.md) | Performance budget of the 3D twin: instancing, a pixel ratio that only drops when it helps, measured results | Step 9 | Superseded by ADR-0054 (in part) |
 | [0044](0044-twin-cutaway-picking-and-default-engine.md) | Twin page: cutaway casing, hit volumes, rotors slowed 400 times, denser scrim, default engine | Step 9 | Superseded by ADR-0045 and ADR-0048 (in part) |
 | [0045](0045-twin-default-engine-and-follow-on.md) | The twin opens on an engine with a glowing root-cause part that stays a while, also for an outdated link, and moves on by itself 4 s after a service | Step 10 | Accepted |
 | [0046](0046-xray-lens-discard-shader.md) | X-ray lens as a discard in the casing's own shader, near side only | Step 10 | Accepted |
@@ -56,3 +56,5 @@ This folder holds the architecture decision records (ADRs) for Engine Digital Tw
 | [0050](0050-engine-page-asks-the-api.md) | The Engine page asks the API before it says an engine is not in the fleet | Step 11 | Accepted |
 | [0051](0051-windows-package-and-release.md) | Windows package: self-contained zip with the web app and data, built, smoke-tested and released from a tag | Step 11 | Accepted |
 | [0052](0052-hide-unbuilt-sections.md) | Take the unbuilt Reports and Settings sections out of the sidebar and router | Step 12 | Accepted |
+| [0053](0053-error-screen-inside-the-shell.md) | One error screen inside the shell for pages that fail to load or throw | Step 13 | Accepted |
+| [0054](0054-swap-fibers-deprecated-clock.md) | Swap React Three Fiber's deprecated `THREE.Clock` for one built on `THREE.Timer`, at build time | Step 13 | Accepted |

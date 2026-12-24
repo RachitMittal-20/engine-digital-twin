@@ -25,7 +25,7 @@ Option A. `/reports` and `/settings` now show the not-found page. `PlaceholderPa
 ## Trade-offs we accept
 - There is no one-click way to get reports for the whole fleet.
 - Replay speed still has no control in the browser.
-- `PlaceholderPage.tsx` is unused code for now.
+- `PlaceholderPage.tsx` is unused code for now. (Deleted on 2026-12-25 in step 13, with its check in `routes.test.ts`: no further section is planned, so nothing was going to use it.)
 - An old bookmark to either address shows "not found". The idle `/settings` page used as a baseline in ADR-0033 and `docs/performance.md` no longer exists, so that column cannot be measured again as it was.
 
 ## How we would revisit it

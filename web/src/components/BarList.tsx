@@ -45,7 +45,7 @@ export function BarList({ groups, max, className }: BarListProps) {
     <div className={cn('flex flex-col gap-5', className)}>
       {groups.map((group) => (
         <section key={group.title} aria-label={group.title}>
-          <h4 className="text-label font-medium text-ink-2">{group.title}</h4>
+          <h3 className="text-label font-medium text-ink-2">{group.title}</h3>
           {group.note && <p className="text-caption text-ink-3">{group.note}</p>}
           <ul className="mt-2.5 flex flex-col gap-2.5">
             {group.items.map((item) => {

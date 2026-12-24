@@ -25,7 +25,7 @@ export function ModelCardPanel() {
 
   return (
     <GlassCard className="flex flex-col gap-4">
-      <SectionHeader title="Model card" description="RUL model run by ONNX Runtime in the C# API" />
+      <SectionHeader level={2} title="Model card" description="RUL model run by ONNX Runtime in the C# API" />
       {data ? (
         <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
           <StatTile label="Model" value={data.model.type} caption={`${data.model.featureCount} features, ${data.model.window}-cycle window`} />

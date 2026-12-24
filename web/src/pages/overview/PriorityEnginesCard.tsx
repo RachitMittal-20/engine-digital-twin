@@ -92,6 +92,7 @@ export function PriorityEnginesCard() {
   return (
     <GlassCard className="flex h-full flex-col gap-4">
       <SectionHeader
+        level={2}
         title="Priority engines"
         description={`Ranked by the service plan, ${plan.safetyMarginCycles}-cycle safety margin`}
         actions={

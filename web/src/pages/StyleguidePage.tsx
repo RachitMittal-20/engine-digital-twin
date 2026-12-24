@@ -36,7 +36,7 @@ import { DashboardParts } from './styleguide/DashboardParts'
 function Section({ id, title, description, children }: { id: string; title: string; description?: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-4">
-      <SectionHeader id={id} level={2} title={title} description={description} />
+      <SectionHeader id={id} level={2} size="page" title={title} description={description} />
       {children}
     </section>
   )

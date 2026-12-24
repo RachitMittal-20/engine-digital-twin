@@ -58,6 +58,7 @@ export function HeroChartCard() {
   return (
     <GlassCard className="flex h-full flex-col gap-4">
       <SectionHeader
+        level={2}
         title={heading.title}
         description={heading.description}
         actions={<SegmentedControl legend="Chart view" options={VIEWS} value={view} onChange={setView} />}
