@@ -1,7 +1,8 @@
 // Fetches a REST resource now and then every `intervalMs` while the calling component is mounted. The last good answer
 // is kept through a failed poll, so a card does not blank out on one hiccup; `error` carries the server's message.
-// Used by the Overview's model card for GET /api/model (step 7): latency and predictions served change every tick, but a
-// 5 s refresh is plenty and is not pushed by the hub (ADR-0018).
+// `once` stops after the first good answer (a failure is still retried): for data that can no longer change.
+// Used by the Overview's model card (GET /api/model, 5 s, step 7) and the Engine page (pages/engine/useEngineData.ts), which
+// switches to `once` when its engine leaves the fleet, so one last request picks up the final cycle (ADR-0039).
 import { useEffect, useState } from 'react'
 
 export interface Polled<T> {
@@ -9,7 +10,7 @@ export interface Polled<T> {
   error: string | null
 }
 
-export function usePolled<T>(fetcher: (signal: AbortSignal) => Promise<T>, intervalMs: number): Polled<T> {
+export function usePolled<T>(fetcher: (signal: AbortSignal) => Promise<T>, intervalMs: number, once = false): Polled<T> {
   const [state, setState] = useState<Polled<T>>({ data: null, error: null })
 
   useEffect(() => {
@@ -20,6 +21,7 @@ export function usePolled<T>(fetcher: (signal: AbortSignal) => Promise<T>, inter
       try {
         const data = await fetcher(controller.signal)
         setState({ data, error: null })
+        if (once) return
       } catch (error) {
         if (controller.signal.aborted) return
         setState((s) => ({ data: s.data, error: error instanceof Error ? error.message : String(error) }))
@@ -31,7 +33,7 @@ export function usePolled<T>(fetcher: (signal: AbortSignal) => Promise<T>, inter
       controller.abort()
       if (timer) clearTimeout(timer)
     }
-  }, [fetcher, intervalMs])
+  }, [fetcher, intervalMs, once])
 
   return state
 }

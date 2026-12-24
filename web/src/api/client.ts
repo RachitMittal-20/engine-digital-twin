@@ -4,6 +4,7 @@
 import type {
   ComponentId,
   ComponentsInfo,
+  EngineBaseline,
   EngineDetail,
   EngineHistory,
   FleetSnapshot,
@@ -69,6 +70,9 @@ export function getHistory(id: number, options: { sensors?: SensorId[]; last?: n
   const suffix = query.size > 0 ? `?${query}` : ''
   return request<EngineHistory>(`/api/engines/${id}/history${suffix}`, { signal })
 }
+
+/** GET /api/engines/{id}/baseline: the healthy band the anomaly rule uses (ADR-0036). 409 until 20 cycles of this life are held. */
+export const getBaseline = (id: number, signal?: AbortSignal) => request<EngineBaseline>(`/api/engines/${id}/baseline`, { signal })
 
 /**
  * GET /api/maintenance: the ranked service schedule. The browser does not poll it: the plan arrives inside every

@@ -32,10 +32,13 @@ public static class FleetEndpoints
             .WithSummary("Latest fleet snapshot: one entry per engine plus the maintenance plan of the same tick.");
 
         // GET /api/engines/{id}: the full detail of one engine (component sensors, active anomalies, its schedule line).
+        // An engine that was serviced out answers with its final state and inFleet = false (ADR-0039).
         api.MapGet("/engines/{id:int}", Results<Ok<EngineDetailDto>, NotFound<string>> (int id, FleetState state, ComponentMap map) =>
                 state.Engine(id) is { } e
                     ? TypedResults.Ok(FleetMapper.ToDetail(e, state.Recommendation(id), map.Disclaimer))
-                    : TypedResults.NotFound($"engine {id} not found"))
+                    : state.Departed(id) is { } d
+                        ? TypedResults.Ok(FleetMapper.ToDetail(d.Engine, d.Recommendation, map.Disclaimer, inFleet: false))
+                        : TypedResults.NotFound($"engine {id} not found"))
             .WithName("GetEngine")
             .WithSummary("One engine in full, including per-sensor drift. Component health is indicative (ADR-0011).");
 
@@ -53,6 +56,21 @@ public static class FleetEndpoints
             })
             .WithName("GetEngineHistory")
             .WithSummary("Recent cycles of one engine: RUL, true RUL, health and the requested sensors (s1..s21).");
+
+        // GET /api/engines/{id}/baseline: the healthy baseline the anomaly rule uses, for the Engine page's band (ADR-0036).
+        // Built from the first 20 cycles of the engine's current life, which FleetState keeps from cycle 1 (ADR-0024).
+        api.MapGet("/engines/{id:int}/baseline", Results<Ok<BaselineDto>, NotFound<string>, Conflict<string>> (
+                int id, FleetState state, ComponentMap map, AnomalyDetector detector) =>
+            {
+                if (!state.TryGetHistory(id, null, out _, out var points))
+                    return TypedResults.NotFound($"engine {id} not found");
+                if (points.Count < BaselineProfile.DefaultCycles || points[0].Cycle != 1)
+                    return TypedResults.Conflict($"engine {id}: the first {BaselineProfile.DefaultCycles} cycles of this life are not held (history starts at cycle {(points.Count > 0 ? points[0].Cycle : 0)}, {points.Count} cycles)");
+                var history = EngineHistory.Create(id, points.Take(BaselineProfile.DefaultCycles).Select(p => p.Reading));
+                return TypedResults.Ok(FleetMapper.ToBaseline(id, BaselineProfile.FromHistory(history, map), map, detector.Options.ZThreshold));
+            })
+            .WithName("GetEngineBaseline")
+            .WithSummary("The engine's own healthy baseline (mean and effective std per sensor) that anomalies are measured against.");
 
         // GET /api/maintenance: the ranked service schedule of the engines that are running. The browser no longer polls it
         // (the plan is in every snapshot, ADR-0034); it stays for the Maintenance page's CSV export and for the tests.

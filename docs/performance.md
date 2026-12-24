@@ -284,3 +284,21 @@ What this does and does not show:
 - The poll it replaces fetched the same plan (about 6.2 to 6.4 KB) once per tick, so the bytes per tick are about the same; the saving is the request, and the plan now always belongs to the tick of the engines beside it. That the old build requested the plan once per tick follows from the code (`planIsStale`, ADR-0030); it was not counted again in a browser for this entry.
 - Rule of thumb at 20x (a 37.5 ms tick): about 27 messages a second times about 10.9 KB is about 290 KB/s per connected browser. This is arithmetic, not a measured transfer rate.
 - The extra cost of mapping the plan on the server each tick was not timed on its own.
+
+## Web bundle and baseline endpoint, step 8 (2026-12-23, bundle re-measured 2026-12-24)
+
+Measured from one `npx vite build` (production build, Vite, no changes between build and these numbers) and `curl -w "%{size_download}"` against the running API (one engine, 3 reads for the baseline, 1 read for the history body). **One run on one machine; sizes are uncompressed (gzip in brackets where Vite prints it).**
+
+| What | Result | Source |
+|---|---|---|
+| Engine page chunk (lazy) | 23.66 kB (8.39 kB gzip) | `vite build` output |
+| Maintenance page chunk (lazy) | 9.24 kB (3.59 kB gzip) | `vite build` output |
+| `PriorityPill` chunk | 1.91 kB (0.92 kB gzip) | `vite build` output |
+| App shell chunk `index` | 556.09 kB (177.01 kB gzip) | `vite build` output |
+| ECharts chunk (shared by all chart pages) | 582.86 kB (196.70 kB gzip) | `vite build` output |
+| CSS | 44.38 kB (8.87 kB gzip) | `vite build` output |
+| `GET /api/engines/39/baseline`, 16 sensors | 2,147 B (same on 3 reads) | curl |
+| `GET /api/engines/39/history`, 6 sensors, `last=500` | 15,581 B (1 read) | curl |
+| Requests to `/api/maintenance` while the Maintenance page was open for the run (headless Chromium, one CSV click) | 1, from the click | throwaway script, not kept in the repo |
+
+The Engine page polls history every 2 s, so a 6-sensor page at the full 500-cycle window moves about 7.8 KB/s of JSON from the local API; this is arithmetic from the one read above, not a measured transfer rate. No frame-rate or load-time measurement was taken for the new pages.

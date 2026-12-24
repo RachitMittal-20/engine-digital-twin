@@ -81,6 +81,8 @@ export interface NewAnomaly {
 /** GET /api/engines/{id}. */
 export interface EngineDetail {
   id: number
+  /** False: the engine was serviced out of the fleet and this is its final state (ADR-0039). */
+  inFleet: boolean
   cycle: number
   totalCycles: number
   lifecycle: number
@@ -163,6 +165,29 @@ export interface EngineHistory {
   trueRul: number[]
   health: number[]
   sensors: Partial<Record<SensorId, number[]>>
+}
+
+/**
+ * GET /api/engines/{id}/baseline (ADR-0036): the engine's own healthy statistics, the ones the anomaly rule measures
+ * against (ADR-0012). The Engine page shades mean +/- zThreshold x std and marks cycles outside it.
+ */
+export interface EngineBaseline {
+  id: number
+  /** Cycles averaged: the first 20 of this life. */
+  baselineCycles: number
+  /** A cycle is out of range when |z| is at least this (3). */
+  zThreshold: number
+  sensors: SensorBaseline[]
+}
+
+/** `std` is the EFFECTIVE std (floored at the sensor's recording resolution): the divisor of every z-score. */
+export interface SensorBaseline {
+  sensor: SensorId
+  symbol: string
+  description: string
+  units: string
+  mean: number
+  std: number
 }
 
 /** POST /api/replay/speed answer. */

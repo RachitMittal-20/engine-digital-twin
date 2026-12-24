@@ -24,7 +24,7 @@ This folder holds the architecture decision records (ADRs) for Engine Digital Tw
 | [0018](0018-snapshot-vs-history-payload.md) | Compact snapshot pushed every tick; history only on request | Step 4 | Superseded by ADR-0024 (in part) and ADR-0034 (in part) |
 | [0019](0019-staggered-fleet-staging.md) | Stage the opening fleet from true-RUL targets, with a minimum runway | Step 4 | Superseded by ADR-0021 (in part) |
 | [0020](0020-openapi-swagger-and-dev-cors.md) | OpenAPI and Swagger UI, and CORS, in Development only | Step 4 | Accepted |
-| [0021](0021-rotate-in-a-fresh-engine-when-one-finishes.md) | Rotate in a fresh test engine when one finishes; aim for the emptiest ladder rung | Step 4 follow-up | Accepted |
+| [0021](0021-rotate-in-a-fresh-engine-when-one-finishes.md) | Rotate in a fresh test engine when one finishes; aim for the emptiest ladder rung | Step 4 follow-up | Superseded by ADR-0039 (in part) |
 | [0022](0022-troubleshooting-decision-trees-in-json.md) | Troubleshooting trees as a JSON data file with a generic walker and a fixed rule vocabulary | Step 5 | Accepted |
 | [0023](0023-questpdf-for-engine-reports.md) | QuestPDF (Community licence) for the engine report, with charts drawn as SVG | Step 5 | Accepted |
 | [0024](0024-backfill-history-when-an-engine-joins.md) | Back-fill an engine's history from cycle 1 when it joins, in one batched call; keep 500 cycles | Step 5 follow-up | Accepted |
@@ -38,3 +38,9 @@ This folder holds the architecture decision records (ADRs) for Engine Digital Tw
 | [0032](0032-motion-count-up-and-fade-in.md) | Motion on live pages: count-up and a one-time fade-in, off under reduced motion, no layout shift | Step 7 | Accepted |
 | [0033](0033-drop-backdrop-blur-from-glass.md) | Drop the backdrop blur from glass cards; count-up frames written to the DOM, not React state | Step 7 | Accepted |
 | [0034](0034-maintenance-plan-in-the-snapshot.md) | The maintenance plan travels inside every SignalR snapshot; the browser stops polling /api/maintenance | Step 8 (pre-work) | Accepted |
+| [0035](0035-engine-page-data-flow.md) | Engine page: live header from the snapshot, charts from one polled history request, ground-truth RUL line labelled | Step 8 | Superseded by ADR-0039 (in part) |
+| [0036](0036-baseline-band-from-a-server-endpoint.md) | The healthy-baseline band and out-of-range marks come from GET /api/engines/{id}/baseline | Step 8 | Accepted |
+| [0037](0037-troubleshooting-stepper-reducer.md) | Troubleshooting stepper: server owns the walk, a reducer owns what the panel shows | Step 8 | Accepted |
+| [0038](0038-maintenance-page-timeline-and-csv.md) | Maintenance page: 14-day local-day timeline, priority outside the status colours, CSV built in the browser | Step 8 | Superseded by ADR-0040 (in part) |
+| [0039](0039-keep-a-departed-engines-page-open.md) | A serviced engine's page stays open on its final state; the server keeps the state, history and report of engines that left | Step 8 follow-up | Accepted |
+| [0040](0040-priority-colours-encode-urgency.md) | Priority colours encode urgency: red, amber, violet, grey, with every pair checked for colour blindness | Step 8 follow-up | Accepted |

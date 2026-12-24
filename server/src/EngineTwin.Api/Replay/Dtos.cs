@@ -69,8 +69,10 @@ public sealed record EngineSnapshotDto(
 public sealed record NewAnomalyDto(string Sensor, string Symbol, string Component, int Cycle, double Z);
 
 /// <summary>GET /api/engines/{id}: everything about one engine, including per-sensor drift. Sent on request only.</summary>
+/// <param name="InFleet">False when the engine was serviced out and this is its final state (ADR-0039).</param>
 public sealed record EngineDetailDto(
     int Id,
+    bool InFleet,
     int Cycle,
     int TotalCycles,
     int Lifecycle,
@@ -131,6 +133,19 @@ public sealed record EngineHistoryDto(
     IReadOnlyList<double> TrueRul,
     IReadOnlyList<double> Health,
     IReadOnlyDictionary<string, IReadOnlyList<double>> Sensors);
+
+/// <summary>
+/// GET /api/engines/{id}/baseline: the engine's own healthy baseline, the one the anomaly rule measures against
+/// (ADR-0012, ADR-0036). The Engine page shades mean +/- ZThreshold x Std and marks cycles outside it.
+/// </summary>
+/// <param name="Id">Engine id.</param>
+/// <param name="BaselineCycles">Cycles averaged (the first 20 of this life).</param>
+/// <param name="ZThreshold">A cycle is out of range when |z| is at least this (3 by default).</param>
+/// <param name="Sensors">The sensors the component map uses, in map order.</param>
+public sealed record BaselineDto(int Id, int BaselineCycles, double ZThreshold, IReadOnlyList<SensorBaselineDto> Sensors);
+
+/// <summary>One sensor's baseline. <paramref name="Std"/> is the EFFECTIVE std (floored at the sensor's recording resolution), the divisor of every z-score.</summary>
+public sealed record SensorBaselineDto(string Sensor, string Symbol, string Description, string Units, double Mean, double Std);
 
 /// <summary>POST /api/replay/speed body.</summary>
 public sealed record SpeedRequest(double Speed);

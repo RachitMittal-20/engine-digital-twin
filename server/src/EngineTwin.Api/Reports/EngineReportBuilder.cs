@@ -47,9 +47,10 @@ public sealed class EngineReportBuilder(TimeProvider time)
 
     /// <summary>
     /// Builds the PDF. <paramref name="plan"/> is the engine's row of the maintenance plan (null if it is not in the plan);
-    /// <paramref name="history"/> is the engine's recent cycles, oldest first (may be empty).
+    /// <paramref name="history"/> is the engine's recent cycles, oldest first (may be empty). <paramref name="departed"/> is set
+    /// when the engine has left the fleet (ADR-0039): the header then says that this is its final state.
     /// </summary>
-    public byte[] Build(EngineState engine, ServiceRecommendation? plan, IReadOnlyList<HistoryPoint> history, ReportContext ctx)
+    public byte[] Build(EngineState engine, ServiceRecommendation? plan, IReadOnlyList<HistoryPoint> history, ReportContext ctx, DepartedEngine? departed = null)
     {
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(history);
@@ -63,7 +64,7 @@ public sealed class EngineReportBuilder(TimeProvider time)
             page.Margin(28);
             page.DefaultTextStyle(t => t.FontSize(9.5f).FontColor(Ink));
 
-            page.Header().Element(c => Header(c, engine, generated));
+            page.Header().Element(c => Header(c, engine, generated, departed));
             page.Content().PaddingVertical(8).Column(col =>
             {
                 col.Spacing(11);
@@ -79,13 +80,18 @@ public sealed class EngineReportBuilder(TimeProvider time)
 
     // ---- Sections -----------------------------------------------------------------------------------------------
 
-    private static void Header(IContainer c, EngineState e, DateTimeOffset generated) =>
+    private static void Header(IContainer c, EngineState e, DateTimeOffset generated, DepartedEngine? departed) =>
         c.BorderBottom(1).BorderColor(Line).PaddingBottom(6).Row(row =>
         {
             row.RelativeItem().Column(col =>
             {
                 col.Item().Text("Engine health report").FontSize(18).SemiBold().FontColor(Violet);
                 col.Item().Text($"Engine {e.Unit.ToString(Inv)}  |  simulated turbofan, C-MAPSS FD003 replay").FontSize(10).FontColor(Muted);
+                // A departed engine: every figure below is from its last cycle, not from now.
+                if (departed is not null)
+                    col.Item().Text(departed.Event is { } ev
+                        ? $"Final state: serviced at cycle {ev.ServicedCycle.ToString(Inv)} and replaced by engine {ev.ReplacementUnit.ToString(Inv)}"
+                        : "Final state: this engine has left the fleet").FontSize(10).SemiBold().FontColor(Violet);
             });
             row.ConstantItem(190).AlignRight().Column(col =>
             {

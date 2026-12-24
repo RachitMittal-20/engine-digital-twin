@@ -1,7 +1,7 @@
 // A typed table for lists of records: columns declared once, rows that can be clicked as a whole. Clicking a row is a
 // mouse convenience only; each row must also contain a real link (e.g. the engine id) so keyboard and screen-reader
 // users reach the same place. Header text in the caption size, body rows separated by hairlines, hover lifts the row.
-// Used by the Overview's priority engines (step 7); the Maintenance page (step 8) is the next user.
+// Used by the Overview's priority engines (step 7) and the Maintenance page's service plan (step 8).
 import type { ReactNode } from 'react'
 import { cn } from '../lib/cn'
 

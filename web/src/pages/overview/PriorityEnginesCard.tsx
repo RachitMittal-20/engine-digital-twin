@@ -2,7 +2,7 @@
 // snapshot (snapshot.maintenance, ADR-0034). Every value in a row comes from one plan line, so from one server
 // tick: health, status, RUL, the reason's RUL and the service date never mix two ticks, and rank is the row's position
 // (1..6) even after an engine rotates out (priorityRows in fleetMetrics.ts, tested). A row click opens /engines/:id
-// (step 8 builds that page); the engine name is also a real link for keyboard and screen-reader users.
+// (the Engine page, step 8); the engine name is also a real link for keyboard and screen-reader users.
 import { Boxes } from 'lucide-react'
 import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -16,7 +16,7 @@ import { StatusPill } from '../../components/StatusPill'
 import { priorityRows, type PriorityRow } from '../../lib/fleetMetrics'
 import { selectPlan, useFleetStore } from '../../state/fleetStore'
 
-/** Rows shown; the Maintenance page (step 8) lists the whole plan. */
+/** Rows shown; the Maintenance page lists the whole plan. */
 const ROWS = 6
 
 const COLUMNS: DataColumn<PriorityRow>[] = [

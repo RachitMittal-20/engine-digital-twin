@@ -1,7 +1,8 @@
 // The frame around every page (the root route's element in router.tsx): the glowing backdrop, the Sidebar, the
 // TopBar fed by the current page's usePageHeader, and the page itself in <Outlet />. Also the skip link, so keyboard
-// users can jump past the navigation.
-import { Outlet } from 'react-router'
+// users can jump past the navigation, and <ScrollRestoration />: a link opens the new page at its top (the window would
+// otherwise keep the old page's scroll position), while the browser's Back button returns to where you were.
+import { Outlet, ScrollRestoration } from 'react-router'
 import { useUiStore } from '../state/uiStore'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
@@ -23,6 +24,7 @@ export function AppShell() {
           <Outlet />
         </main>
       </div>
+      <ScrollRestoration />
     </div>
   )
 }

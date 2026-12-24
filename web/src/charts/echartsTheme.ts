@@ -83,6 +83,12 @@ export function stackedAreaStyle(color: string): Record<string, unknown> {
   }
 }
 
+/**
+ * x-axis pointer of charts whose x is a cycle number: the tooltip is headed "Cycle 45". Without it ECharts prints a value
+ * axis with two decimals ("45.00"). Used by the Engine page's RUL and sensor charts: `xAxis: { axisPointer: cyclePointer }`.
+ */
+export const cyclePointer = { label: { formatter: ({ value }: { value: unknown }) => `Cycle ${Math.round(Number(value))}` } }
+
 export function buildTheme(): Record<string, unknown> {
   const ink1 = cssVar('--ink-1', '#f5f3fb')
   const ink2 = cssVar('--ink-2', '#c2bdd8')
@@ -110,7 +116,8 @@ export function buildTheme(): Record<string, unknown> {
     line: { lineStyle: { width: 2 }, symbolSize: 8, symbol: 'circle', smooth: false },
     bar: { barMaxWidth: 24, itemStyle: { borderRadius: [4, 4, 0, 0] } },
     categoryAxis: { ...axisCommon, splitLine: { show: false } },
-    valueAxis: { ...axisCommon, axisLine: { show: false } },
+    // precision 0: x values are whole cycles or ticks, so a tooltip heading is "45", never "45.00".
+    valueAxis: { ...axisCommon, axisLine: { show: false }, axisPointer: { label: { precision: 0 } } },
     timeAxis: { ...axisCommon, splitLine: { show: false } },
     legend: { textStyle: { color: ink2, fontFamily: sans }, icon: 'roundRect', itemWidth: 12, itemHeight: 4 },
     tooltip: {

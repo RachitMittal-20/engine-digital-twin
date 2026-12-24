@@ -93,7 +93,20 @@ The order is fixed and is part of the colour-blind safety. It was checked with t
 | Critical | `#f4527a` | `#ff92aa` | octagon-alert | Health below 40 |
 | Serviced | `#8c87a3` | `#c9c5da` | wrench | Waiting to restart (ADR-0021) |
 
-Series colours never stand for a status. Status colours are not used as chart series, **with one exception: a chart whose series are the statuses themselves.** The Overview's status-mix stacked area (ADR-0029) is coloured Critical, Watch, Healthy and Serviced in the status colours, and its legend and table carry the status words. Watch amber and series amber are close, so a status is always identified by its word as well. Deltas reuse the status inks: better is `--status-healthy-ink`, worse is `--status-critical-ink`, and no change is `--ink-2`.
+Series colours never stand for a status. Status colours are not used as chart series, **with two exceptions: a chart whose series are the statuses themselves, and one whose series are the service priorities (below).** The Overview's status-mix stacked area (ADR-0029) is coloured Critical, Watch, Healthy and Serviced in the status colours, and its legend and table carry the status words. Watch amber and series amber are close, so a status is always identified by its word as well. Deltas reuse the status inks: better is `--status-healthy-ink`, worse is `--status-critical-ink`, and no change is `--ink-2`.
+
+### Service priority (urgency)
+
+| Priority | Token | Colour | Pill text | Icon | Meaning (planner, ADR-0014) |
+|---|---|---|---|---|---|
+| Immediate | `--priority-immediate` | `--status-critical` `#f4527a` | `--status-critical-ink` | siren | At or inside the safety margin: service now |
+| High | `--priority-high` | `--status-watch` `#f5b13d` | `--status-watch-ink` | double chevron up | Due within about 2 days |
+| Medium | `--priority-medium` | `--series-1` `#9d7cff` | `--accent-violet-ink` | equals | Due within about a week |
+| Low | `--priority-low` | `#a7a4ba` | `--ink-2` | chevron down | Due later than a week |
+
+The colour encodes how urgent a service is (ADR-0040). Red and amber mean "act" for priority as they do for status, so a priority always carries its icon and word, and its icons are never the status icons. Used by `PriorityPill` and the "Services due per day" stacked bar, which stacks the most urgent at the bottom.
+
+In the stack any two priorities can touch (a day may have no High or Medium service), so **every pair** is checked, not only neighbours. `tokens.test.ts` fails the build below these limits: colour-blind ΔE 8 (protanopia and deuteranopia), normal-vision ΔE 15, 3:1 on `--bg-2`, and 4.5:1 for the pill text. Worst pairs now: 9.0 (Immediate and Low, deuteranopia) and 16.4 (Medium and Low, normal vision). The grey of `--status-serviced` fails this check against the red, which is why Low has a grey of its own. Amber is lighter than the band used for the series palette, and the grey has too little chroma to count as a series hue; both are intended here.
 
 ### Type
 
@@ -149,6 +162,7 @@ Each component is in its own file in `web/src/components/`. A comment at the top
 | `Sparkline` | 2px line, a soft wash and an end dot with a surface ring. Plain SVG, decorative, because the card states the value. Pass `domain` when sparklines sit side by side, so they share one scale (engine cards use 0 to 125). |
 | `HealthRing` | A small ring in the status colour with the health number inside. `role="img"` with a label such as "Health 42, Watch". |
 | `StatusPill` | Icon, word and an optional count on a tinted fill. |
+| `PriorityPill` | Service priority: icon and word on a tinted fill, coloured by urgency (see Service priority). Sizes `sm` and `md`. The meaning is a native tooltip. Used on the Maintenance page and in the Engine header. |
 | `DeltaPill` | Arrow and signed value. Its colour depends on whether up is good; the accessible label says "better" or "worse". |
 | `RadialGauge` | The blade ring. `role="meter"` with a value text. Coloured by status or by a tone. |
 | `TickStrip` | One small column per recent tick, oldest on the left, the newest at full strength. Empty slots stay as stubs, so the width never changes. Used under the availability gauge. |
@@ -174,6 +188,12 @@ Each component is in its own file in `web/src/components/`. A comment at the top
   - A filter bar: status, part below Healthy, sort, "Showing n of N".
   - 20 engine cards: 5 columns at xl, 4 at lg, 3 at md, 2 at sm.
   - The component health map below the cards, in the same filter and sort.
+- **Engine (`/engines/:id`):**
+  - Header card, RUL over cycles (8) beside the component bars (4), sensor small multiples, guided troubleshooting.
+  - When the engine is serviced out while the page is open (ADR-0039), a banner sticks to the top with a link to the replacement, and the cards freeze with a "Final state" tag. Only an id never seen in the session gets the "not in the fleet" card.
+- **Maintenance (`/maintenance`):**
+  - Upcoming services by day (5) beside services due per day, stacked by priority (7). The full plan table below, with CSV export in the TopBar.
+- Every link opens its page at the top. Back returns to the previous scroll position.
 
 ## Charts
 
@@ -184,6 +204,8 @@ Each component is in its own file in `web/src/components/`. A comment at the top
 - **Bars:** at most 24px wide with 4px rounded ends.
 - Reference lines (thresholds) are dashed at 1.5px in the secondary ink, with no glow, and end in a name and a number ("Healthy from 70", "Service due at 30").
 - One series has no legend; the chart title says what it shows. Two or more series always have a legend.
+- **Axis bounds are round.** A y-axis that follows the data takes its bounds and step from `niceAxis` (`lib/axis.ts`), and its labels from `formatTick`, so end labels are never crowded and never repeat. On a cycle axis the first and last labels are hidden, because the window starts and ends on odd cycles.
+- A tooltip over cycles is headed "Cycle 45" (`cyclePointer` in `echartsTheme.ts`), with no decimals.
 - Never two y-axes on one chart.
 - When series sit at different points in their lives, align them on time before now ("cycles before now", 0 printed as "now"), not on absolute cycle.
 - Every chart has a description for screen readers and a "Show data" table.

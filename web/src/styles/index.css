@@ -44,6 +44,7 @@
   --color-critical-ink: var(--status-critical-ink);
   --color-serviced: var(--status-serviced);
   --color-serviced-ink: var(--status-serviced-ink);
+  --color-priority-low: var(--priority-low);
 
   /* Type: font-sans / font-mono and the named sizes text-caption ... text-hero */
   --font-sans: var(--face-ui);

@@ -210,10 +210,9 @@ export function heatStep(score: number): 0 | 1 | 2 | 3 | 4 {
 // ---- Service plan ----------------------------------------------------------------------------------------------
 
 /**
- * The plan's lines, in rank order, for engines that are running in the latest snapshot. The plan is fetched once per
- * tick (fleetStore, ADR-0030), so it can trail the snapshot by one request; the engines at its top are the ones
- * closest to the end of their run, so in that gap one of them may be serviced and replaced (ADR-0021). Skipping
- * engines that have left keeps the top-3 chart and the priority table to engines that exist.
+ * The plan's lines, in rank order, for engines that are running in the latest snapshot. Since ADR-0034 the plan comes
+ * inside the snapshot, so both describe the same tick and this filter mostly changes nothing; it still drops an engine
+ * that is "Serviced" (waiting to restart, ADR-0021), so the top-3 chart and the tables list only engines that run.
  */
 export function livePlan(plan: MaintenancePlan | null, engines: readonly EngineSnapshot[] | undefined): ServiceRecommendation[] {
   if (!plan || !engines) return []

@@ -1,7 +1,7 @@
 # ADR-0021: Rotate in a fresh test engine when one finishes; aim for the emptiest rung of the opening ladder
 
 - **Date:** 2026-12-22
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0039 (only the 404 and the discarded history of an engine that left)
 
 ## Context
 ADR-0017 said that an engine past the last cycle of its test trajectory becomes `Serviced` for 8 ticks and then restarts from cycle 25. ADR-0019 already named the cost: a restarted engine starts again in early life, which is Healthy, so a demo left running turns into a calm fleet (in one run at speed 20, tick 718 showed 13 Healthy / 2 Watch / 3 Critical / 2 Serviced). The brief now asks for the opposite: the Healthy/Watch/Critical mix should stay stable over a long demo, so the fleet is replaced by *different* FD003 test engines that are not in the fleet, staged by the same rules as the opening fleet (target true RUL 10 to 130, 15-cycle minimum runway), and a "Serviced" event stays visible in the snapshot. The data has 100 test engines and the fleet uses 20, so 80 are free (78 are long enough to stage).

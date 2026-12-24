@@ -1,13 +1,13 @@
 // /styleguide: every design-system component on one page, so the look can be judged in one place (step 6 item 5).
 // Sections: tokens (with the step 7 heat ramp), KPI cards, status and deltas, gauges, chart, controls, the step 7 dashboard
 // parts (styleguide/DashboardParts.tsx), empty and loading states, and a "Live data"
-// panel that exercises the real data layer (hub store + REST helpers). Everything outside "Live data" is SAMPLE data
-// from sampleData.ts and is labelled as such on the page.
+// panel that exercises the real data layer (hub store + REST helpers). Everything else is SAMPLE data from sampleData.ts
+// and is labelled as such on the page, except the trend chart, which turns live after 10 ticks and says so.
 import type { EChartsCoreOption } from 'echarts/core'
 import { Activity, AlertTriangle, CloudOff, Gauge, HeartPulse, Inbox, RefreshCw, Timer } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { getHistory, getModel, reportUrl } from '../api/client'
-import type { EngineHistory, EngineStatus, ModelCard } from '../api/types'
+import type { EngineHistory, EngineStatus, ModelCard, ServicePriority } from '../api/types'
 import { EChart } from '../charts/EChart'
 import { lineSeriesStyle, seriesColors, withAlpha } from '../charts/echartsTheme'
 import { Button } from '../components/Button'
@@ -16,6 +16,7 @@ import { EmptyState } from '../components/EmptyState'
 import { GlassCard } from '../components/GlassCard'
 import { KpiCard } from '../components/KpiCard'
 import { LiveIndicator } from '../components/LiveIndicator'
+import { PriorityPill } from '../components/PriorityPill'
 import { RadialGauge } from '../components/RadialGauge'
 import { SectionHeader } from '../components/SectionHeader'
 import { ChartCardSkeleton, KpiCardSkeleton, Skeleton, SkeletonText } from '../components/Skeleton'
@@ -54,6 +55,9 @@ function Swatch({ token, note }: { token: `--${string}`; note?: string }) {
   )
 }
 
+// Every service priority, most urgent first, for the PriorityPill samples.
+const PRIORITY_LEVELS: ServicePriority[] = ['Immediate', 'High', 'Medium', 'Low']
+
 const last = (values: number[]) => values[values.length - 1] ?? 0
 const change = (values: number[]) => last(values) - (values[0] ?? 0)
 
@@ -84,7 +88,7 @@ export function StyleguidePage() {
     <div className="flex flex-col gap-10 pb-16">
       <p className="max-w-prose rounded-inner bg-violet/10 px-4 py-3 text-body text-ink-2 ring-1 ring-inset ring-violet/25">
         Values on this page are samples to show the components at a realistic size. Only the <strong className="text-ink-1">Live data</strong> section
-        reads the running API.
+        and the trend chart (after 10 ticks) read the running API.
       </p>
 
       <LiveDataSection />
@@ -130,6 +134,17 @@ export function StyleguidePage() {
             </div>
           </GlassCard>
         </div>
+
+        {/* Priority (step 8, ADR-0040): the colour says how urgent; used by PriorityPill and the services-per-day bar. */}
+        <GlassCard>
+          <SectionHeader title="Service priority" description="Urgency, not health: always with its icon and word. All pairs pass the colour-blind check." />
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Swatch token="--priority-immediate" note="Immediate, the critical red" />
+            <Swatch token="--priority-high" note="High, the watch amber" />
+            <Swatch token="--priority-medium" note="Medium, violet" />
+            <Swatch token="--priority-low" note="Low, muted grey" />
+          </div>
+        </GlassCard>
 
         {/* Heat ramp (step 7, ADR-0031): one hue, --series-1 mixed into --bg-2, for the component health map. */}
         <GlassCard>
@@ -225,7 +240,7 @@ export function StyleguidePage() {
       </Section>
 
       {/* ---- Status and deltas ---- */}
-      <Section id="sg-status" title="Status and change" description="A status is never colour alone; a delta says whether the change is good news.">
+      <Section id="sg-status" title="Status, priority and change" description="A status or a priority is never colour alone; a delta says whether the change is good news.">
         <GlassCard className="flex flex-col gap-5">
           <div className="flex flex-wrap items-center gap-3">
             {(['Healthy', 'Watch', 'Critical', 'Serviced'] as EngineStatus[]).map((s) => (
@@ -234,6 +249,16 @@ export function StyleguidePage() {
             <span aria-hidden className="mx-1 h-5 w-px bg-glass-border" />
             {(['Healthy', 'Watch', 'Critical', 'Serviced'] as EngineStatus[]).map((s) => (
               <StatusPill key={s} status={s} size="sm" />
+            ))}
+          </div>
+          {/* PriorityPill beside StatusPill: red and amber are shared, the icon and word tell them apart (ADR-0040). */}
+          <div className="flex flex-wrap items-center gap-3">
+            {PRIORITY_LEVELS.map((p) => (
+              <PriorityPill key={p} priority={p} />
+            ))}
+            <span aria-hidden className="mx-1 h-5 w-px bg-glass-border" />
+            {PRIORITY_LEVELS.map((p) => (
+              <PriorityPill key={p} priority={p} size="sm" />
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-3">

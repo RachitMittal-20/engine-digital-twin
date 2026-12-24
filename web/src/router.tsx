@@ -1,8 +1,7 @@
 // Routes of the single-page app. AppShell frames every page; sections not built yet use PlaceholderPage with the
-// sentence of what they will hold. Overview and Fleet (step 7) and /styleguide (step 6) load on demand (route `lazy`), so
-// ECharts and the page code are not in the shell's first download. /engines/:id is a placeholder until step 8, so the
-// Overview table rows and Fleet cards already have somewhere to go.
-import { Activity, FileText, Settings, Wrench } from 'lucide-react'
+// sentence of what they will hold. Overview and Fleet (step 7), Engine and Maintenance (step 8) and /styleguide (step 6) load on
+// demand (route `lazy`), so ECharts and the page code are not in the shell's first download.
+import { Activity, FileText, Settings } from 'lucide-react'
 import { createBrowserRouter } from 'react-router'
 import { AppShell } from './components/AppShell'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -32,8 +31,8 @@ export const router = createBrowserRouter([
       {
         path: 'engines/:id',
         lazy: async () => {
-          const { EnginePlaceholderPage } = await import('./pages/EnginePlaceholderPage')
-          return { Component: EnginePlaceholderPage }
+          const { EnginePage } = await import('./pages/EnginePage')
+          return { Component: EnginePage }
         },
       },
       {
@@ -44,7 +43,10 @@ export const router = createBrowserRouter([
       },
       {
         path: 'maintenance',
-        element: <PlaceholderPage title="Maintenance" icon={Wrench} coming="The ranked service schedule and guided troubleshooting for each component." />,
+        lazy: async () => {
+          const { MaintenancePage } = await import('./pages/MaintenancePage')
+          return { Component: MaintenancePage }
+        },
       },
       {
         path: 'reports',

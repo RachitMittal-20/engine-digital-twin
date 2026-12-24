@@ -2,7 +2,7 @@
 // bundle small), applies the token theme, keeps ECharts' own animation off, and renders an optional data table behind
 // a "Show data" toggle so no number lives only in the canvas. Used by chart cards (step 7+) and /styleguide.
 import { BarChart, LineChart } from 'echarts/charts'
-import { AriaComponent, GridComponent, LegendComponent, MarkLineComponent, TooltipComponent } from 'echarts/components'
+import { AriaComponent, GridComponent, LegendComponent, MarkAreaComponent, MarkLineComponent, TooltipComponent } from 'echarts/components'
 import * as echarts from 'echarts/core'
 import type { EChartsCoreOption } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -12,7 +12,8 @@ import { cn } from '../lib/cn'
 import { THEME_NAME, buildTheme } from './echartsTheme'
 
 // Legend: added in step 7 for the Overview's multi-series chart (two or more series always get a legend, design-system.md).
-echarts.use([LineChart, BarChart, GridComponent, TooltipComponent, LegendComponent, MarkLineComponent, AriaComponent, CanvasRenderer])
+// MarkArea: added in step 8 for the Engine page's healthy-baseline band (ADR-0036).
+echarts.use([LineChart, BarChart, GridComponent, TooltipComponent, LegendComponent, MarkLineComponent, MarkAreaComponent, AriaComponent, CanvasRenderer])
 
 let themeRegistered = false
 // Lazily, at first render: by then styles/index.css is applied and the CSS variables can be read.

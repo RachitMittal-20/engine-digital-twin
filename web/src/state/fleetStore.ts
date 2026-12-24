@@ -7,6 +7,7 @@
 //   events      : service events log (ADR-0021)
 //   histories   : recent cycles per engine (RUL, health), seeded once from GET /api/engines/{id}/history and grown by
 //                 one point per snapshot (ADR-0030). Read by the Overview's top-3 RUL chart and the Fleet sparklines.
+//   departures  : engines serviced out while we watched, as last seen, with their Serviced event (ADR-0039, departures.ts)
 //   components  : GET /api/components (names, roles; ADR-0015, ADR-0031), loaded once, retried on later snapshots
 // The HubConnection object lives in module scope, not in state: it is not data, and components never touch it.
 // Started once by main.tsx (connectFleet), read everywhere through selectors (useFleetStore(s => s.snapshot)).
@@ -29,6 +30,7 @@ import {
   type SensorId,
 } from '../api/types'
 import { backoffDelay } from './backoff'
+import { recordDepartures, type Departures } from './departures'
 import {
   HISTORY_LENGTH,
   appendEvents,
@@ -61,6 +63,8 @@ export interface FleetStore {
   trend: TrendPoint[]
   events: LoggedServiceEvent[]
   histories: EngineHistories
+  /** Engines that left the fleet in this session, by id. Read by EnginePage. */
+  departures: Departures
   /** Null until GET /api/components answers (or if the API is older than step 7). */
   components: ComponentsInfo | null
   /** Why /api/components failed last (e.g. an API older than step 7); cleared on success. */
@@ -79,6 +83,7 @@ const initialState: FleetStore = {
   trend: [],
   events: [],
   histories: {},
+  departures: {},
   components: null,
   componentsError: null,
 }
@@ -118,6 +123,7 @@ function applySnapshot(snapshot: FleetSnapshot) {
       trend: appendTrend(restarted ? [] : s.trend, snapshot),
       events: appendEvents(restarted ? [] : s.events, snapshot),
       histories: appendHistories(restarted ? {} : s.histories, snapshot),
+      departures: recordDepartures(s.departures, s.snapshot, snapshot), // kept through an API restart: it is what this page saw
       connection: { ...s.connection, status: 'live', attempt: 0, nextRetryAt: null, lastError: null, lastMessageAt: Date.now() },
     }
   })

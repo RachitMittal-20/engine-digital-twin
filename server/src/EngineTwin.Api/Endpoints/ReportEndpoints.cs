@@ -11,7 +11,8 @@ namespace EngineTwin.Api.Endpoints;
 /// <summary>
 /// GET /api/engines/{id}/report.pdf (ADR-0023): the one-engine PDF report. It snapshots the engine's latest state, its
 /// row in the maintenance plan and its recent history from <see cref="FleetState"/>, then lays them out with
-/// <see cref="EngineReportBuilder"/>. Nothing is stored; each request renders afresh. Mapped in Program.cs.
+/// <see cref="EngineReportBuilder"/>. Nothing is stored; each request renders afresh. An engine that was serviced out
+/// of the fleet gets a report of its final state, marked as such (ADR-0039). Mapped in Program.cs.
 /// </summary>
 public static class ReportEndpoints
 {
@@ -23,8 +24,12 @@ public static class ReportEndpoints
                     int id, HttpContext http, FleetState state, EngineReportBuilder builder, HealthScorer scorer,
                     MaintenancePlanner planner, FeatureSpec spec, MetricsDocument metrics, ComponentMap map) =>
                 {
-                    if (state.Engine(id) is not { } engine)
+                    // Live first; otherwise the final state of an engine that left (ADR-0039). The plan line is read from the same place.
+                    var live = state.Engine(id);
+                    var departed = live is null ? state.Departed(id) : null;
+                    if ((live ?? departed?.Engine) is not { } engine)
                         return TypedResults.NotFound($"engine {id} not found");
+                    var plan = departed is null ? state.Recommendation(id) : departed.Recommendation;
 
                     // Read the history after the state: if a tick lands between the two, the chart is at least as new as the table.
                     state.TryGetHistory(id, null, out _, out var history);
@@ -33,7 +38,7 @@ public static class ReportEndpoints
                         map.Disclaimer, scorer.Options.HealthyMin, scorer.Options.WatchMin,
                         planner.Options.SafetyMarginCycles, planner.Options.CyclesPerDay,
                         spec.RulCap, spec.FeatureCount, spec.Window, ReportMetrics.From(metrics.Content));
-                    var pdf = builder.Build(engine, state.Recommendation(id), history, context);
+                    var pdf = builder.Build(engine, plan, history, context, departed);
 
                     // Inline: a browser tab shows it, with a sensible name if the user saves it. Not cached: it is a live snapshot.
                     http.Response.Headers.ContentDisposition = $"inline; filename=\"engine-{id}-report.pdf\"";

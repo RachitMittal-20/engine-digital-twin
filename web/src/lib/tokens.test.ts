@@ -5,6 +5,7 @@
 //      The white fill is taken at its brightest (the raised / hover fill), so a card can sit anywhere on the page.
 //   2. Bare page: text with no card under it. Only --ink-1 and --ink-2 may sit there (TopBar title and subtitle,
 //      page-level SectionHeader); --ink-3 and the coloured inks live on glass or on the sidebar rail.
+// Also the colour-blind check of the priority colours (ADR-0040), with the method and limits of the dataviz palette validator.
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -92,6 +93,57 @@ describe('text tokens meet WCAG AA (4.5:1)', () => {
     const dark = hex(token('--ink-on-accent'))
     for (const fill of ['--accent-violet', '--status-watch', '--status-critical', '--status-healthy']) {
       expect(contrast(dark, hex(token(fill)))).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+})
+
+// ---- Priority colours (ADR-0040) ---------------------------------------------------------------------------------
+// Distance is Euclidean in OKLab x 100, on linear RGB passed through the Machado et al. (2009) full-severity matrices.
+// Limits: 8 for red- and green-blind vision, 15 for normal vision, 3:1 against the chart surface.
+const PROTAN = [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]]
+const DEUTAN = [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.01182, 0.04294, 0.968881]]
+const NORMAL = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+
+// Follows one alias: "--priority-high: var(--status-watch)" -> the hex of --status-watch.
+const solid = (name: string): Rgb => {
+  const value = token(name)
+  return hex(value.startsWith('var(') ? token(value.slice(4, -1)) : value)
+}
+function oklab(color: Rgb, vision: number[][]): Rgb {
+  const linear = color.map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4))
+  const [r, g, b] = vision.map((row) => Math.min(1, Math.max(0, row.reduce((sum, m, i) => sum + m * linear[i]!, 0)))) as Rgb
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s]
+}
+const distance = (a: Rgb, b: Rgb, vision: number[][]) => {
+  const [x, y] = [oklab(a, vision), oklab(b, vision)]
+  return 100 * Math.hypot(...x.map((v, i) => v - y[i]!))
+}
+
+describe('priority colours stay apart for colour-blind readers', () => {
+  const levels = ['--priority-immediate', '--priority-high', '--priority-medium', '--priority-low']
+  // Every pair, not only neighbours: on a day with no High or Medium service, Immediate and Low touch in the stack.
+  const pairs = levels.flatMap((a, i) => levels.slice(i + 1).map((b) => [a, b] as const))
+
+  it.each(pairs)('%s and %s', (a, b) => {
+    expect(distance(solid(a), solid(b), PROTAN), 'red-blind').toBeGreaterThanOrEqual(8)
+    expect(distance(solid(a), solid(b), DEUTAN), 'green-blind').toBeGreaterThanOrEqual(8)
+    expect(distance(solid(a), solid(b), NORMAL), 'normal vision').toBeGreaterThanOrEqual(15)
+  })
+
+  it.each(levels)('%s is at least 3:1 on the chart surface', (name) => {
+    expect(contrast(solid(name), hex(token('--bg-2')))).toBeGreaterThanOrEqual(3)
+  })
+
+  it('pill text is AA on its own tint, on glass under every glow', () => {
+    // The fills of lib/priority.ts: [ink, tint, alpha].
+    const pills = [['--status-critical-ink', '--status-critical', 0.16], ['--status-watch-ink', '--status-watch', 0.14], ['--accent-violet-ink', '--accent-violet', 0.14], ['--ink-2', '--priority-low', 0.1]] as const
+    for (const [ink, tint, alpha] of pills) {
+      for (const glow of GLOWS) {
+        expect(contrast(hex(token(ink)), over(glassOver(glow), { rgb: solid(tint), alpha })), `${ink} under ${glow}`).toBeGreaterThanOrEqual(4.5)
+      }
     }
   })
 })

@@ -70,7 +70,7 @@
   --heat-3: #725cb6;    /* health 20 to 40  */
   --heat-4: #9d7cff;    /* health below 20  */
 
-  /* ---- Status: state only, always shown with an icon and a word (StatusPill). Never a chart series. ----- */
+  /* ---- Status: state only, always shown with an icon and a word (StatusPill). As chart series only for statuses and priority. ----- */
   --status-healthy: #3fd49a;
   --status-healthy-ink: #7fe6bd;   /* 13.1:1 page, 7.5:1 worst glass */
   --status-watch: #f5b13d;
@@ -80,6 +80,14 @@
   --status-serviced: #8c87a3;
   --status-serviced-ink: #c9c5da;
   --status-tint: 0.14;             /* alpha of a status colour used as a pill background */
+
+  /* Service priority (PriorityPill, the stacked bar; ADR-0040): the colour says how urgent. The two urgent levels borrow
+     the status colours, Medium the series violet, Low a grey. Any two can touch in the stack, so all pairs are checked
+     for colour-blind separation in tokens.test.ts. */
+  --priority-immediate: var(--status-critical);
+  --priority-high: var(--status-watch);
+  --priority-medium: var(--series-1);
+  --priority-low: #a7a4ba;
 
   /* Deltas: direction x whether up is good (DeltaPill). Re-use status inks so the meaning is the same everywhere. */
   --delta-good: var(--status-healthy-ink);

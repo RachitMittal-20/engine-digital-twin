@@ -59,11 +59,12 @@ public static class FleetMapper
     }
 
     /// <summary>The full single-engine view, including the engine's row in the maintenance plan if it has one.</summary>
-    public static EngineDetailDto ToDetail(EngineState e, ServiceRecommendation? recommendation, string disclaimer)
+    /// <remarks><paramref name="inFleet"/> is false for the final state of an engine that left (ADR-0039).</remarks>
+    public static EngineDetailDto ToDetail(EngineState e, ServiceRecommendation? recommendation, string disclaimer, bool inFleet = true)
     {
         var a = e.Assessment;
         return new EngineDetailDto(
-            e.Unit, e.Cycle, e.TotalCycles, e.Lifecycle, StatusOf(e),
+            e.Unit, inFleet, e.Cycle, e.TotalCycles, e.Lifecycle, StatusOf(e),
             Round(a.Rul, 1), a.RulAtCap, Round(e.TrueRul, 1), Round(a.Score, 1), Round(a.RulScore, 1), Round(a.AnomalyPenalty, 1),
             disclaimer,
             a.Components.Select(c => new ComponentDetailDto(
@@ -127,6 +128,15 @@ public static class FleetMapper
         sensors = parsed;
         return true;
     }
+
+    /// <summary>The baseline answer. Values are not rounded: the browser's z-scores should equal the detector's.</summary>
+    public static BaselineDto ToBaseline(int id, BaselineProfile baseline, ComponentMap map, double zThreshold) =>
+        new(id, baseline.Cycles, zThreshold,
+            baseline.Sensors.Select(b =>
+            {
+                var s = map.Sensor(b.Sensor);
+                return new SensorBaselineDto(s.Id, s.Symbol, s.Description, s.Units, b.Mean, b.EffectiveStd);
+            }).ToArray());
 
     private static double Round(double value, int digits) => Math.Round(value, digits, MidpointRounding.AwayFromZero);
 }
