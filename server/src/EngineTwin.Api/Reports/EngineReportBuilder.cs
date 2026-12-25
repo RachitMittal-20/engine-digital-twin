@@ -26,7 +26,7 @@ public sealed record ReportContext(
 /// <summary>
 /// Lays out the one-engine PDF report with QuestPDF (ADR-0023): header, health and RUL summary, status, component
 /// table, anomaly list, maintenance recommendation, two line charts, and a footer with the model metrics and the dataset
-/// disclaimer. Every figure is passed in; the only thing it reads itself is the clock, to stamp "generated at".
+/// disclaimer. Every figure is passed in; the only thing it reads itself is the clock, to stamp "generated at" and the PDF dates.
 /// Called by ReportEndpoints for GET /api/engines/{id}/report.pdf. Stateless, so one instance serves all requests.
 /// </summary>
 public sealed class EngineReportBuilder(TimeProvider time)
@@ -75,7 +75,11 @@ public sealed class EngineReportBuilder(TimeProvider time)
                 col.Item().ShowEntire().Element(c => Charts(c, history, ctx)); // heading and charts move to the next page together
             });
             page.Footer().Element(c => Footer(c, ctx));
-        })).GeneratePdf();
+        }))
+        // QuestPDF would otherwise stamp the PDF's own dates from the system clock; using ours keeps one time per report
+        // and makes the bytes repeatable under a fixed clock (ADR-0058). Production passes TimeProvider.System.
+        .WithMetadata(new DocumentMetadata { CreationDate = generated, ModifiedDate = generated })
+        .GeneratePdf();
     }
 
     // ---- Sections -----------------------------------------------------------------------------------------------

@@ -61,3 +61,4 @@ This folder holds the architecture decision records (ADRs) for Engine Digital Tw
 | [0055](0055-deploy-web-on-vercel-api-on-render.md) | Deploy web on Vercel and API on Render: Docker image, API origin and CORS by configuration, a waking screen for cold starts | P14 | Accepted |
 | [0056](0056-single-threaded-onnx-runtime.md) | ONNX Runtime on one thread without spinning, so the replay keeps up on a small CPU quota | P14 | Accepted |
 | [0057](0057-report-download-on-the-twin-page.md) | The engine report on the twin page, next to the engine selector; icon only while the drawer leaves little room | P15 | Accepted |
+| [0058](0058-pdf-dates-from-the-injected-clock.md) | PDF creation and modification dates come from the injected clock, so report bytes are repeatable under a fixed clock | Step 16 | Accepted |

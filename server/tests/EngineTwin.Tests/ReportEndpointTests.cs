@@ -70,6 +70,8 @@ public sealed class ReportEndpointTests(FleetApiFactory factory) : IClassFixture
 /// <summary>The report builder without HTTP: edge cases of the data it is given.</summary>
 public sealed class EngineReportBuilderTests
 {
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
     private static readonly DateTimeOffset Now = new(2026, 12, 22, 9, 0, 0, TimeSpan.Zero);
 
     private static (EngineState Engine, TickResult Tick) OneEngine(int length = 120, int start = 90)
@@ -123,13 +125,30 @@ public sealed class EngineReportBuilderTests
     }
 
     [Fact]
-    public void The_same_input_gives_the_same_report_apart_from_nothing()
+    public async Task The_same_input_gives_the_same_report_even_a_second_later()
     {
         // Deterministic: the clock is injected and nothing random is drawn, so a report can be tested and diffed.
         var (engine, tick) = OneEngine();
         var history = History(engine, 25);
 
-        Assert.Equal(Build(engine, tick.Plan.Single(), history), Build(engine, tick.Plan.Single(), history));
+        var first = Build(engine, tick.Plan.Single(), history);
+        // PDF dates have one-second resolution: waiting past it makes any read of the system clock show up every run.
+        await Task.Delay(1100, Ct);
+        var second = Build(engine, tick.Plan.Single(), history);
+
+        Assert.Equal(first, second); // every byte, metadata included
+    }
+
+    [Fact]
+    public void The_pdf_dates_come_from_the_injected_clock()
+    {
+        var (engine, tick) = OneEngine();
+
+        var text = System.Text.Encoding.Latin1.GetString(Build(engine, tick.Plan.Single(), History(engine, 5)));
+
+        // Production injects TimeProvider.System, so this is what keeps a real report's dates real.
+        Assert.Contains("/CreationDate (D:20261222090000", text);
+        Assert.Contains("/ModDate (D:20261222090000", text);
     }
 
     [Fact]
