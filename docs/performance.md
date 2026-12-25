@@ -546,5 +546,28 @@ What uses the CPU, measured without a limit:
 | arm64, one core visible | 1.0 s | 75, then 53, then 36 ms |
 
 - 0.1 CPU allows 75 ms of CPU per 750 ms tick. With all cores visible a tick needs more than that, so the replay falls behind and the ticks leave little for requests.
-- With one core visible a tick settles below that limit. This fits ONNX Runtime's worker threads, one per visible core, which by default spin while they wait for work. It is an inference from this comparison; it was not profiled. One visible core did not shorten the start (26.2 s).
+- With one core visible a tick settles below that limit. This fits ONNX Runtime's worker threads, one per visible core, which by default spin while they wait for work. It is an inference from this comparison; it was not profiled. One visible core did not shorten the start (26.2 s). **Later the same day** the threads were removed, which confirmed the cause and did shorten the start: see the next section.
 - The first PDF is slow because its code and fonts load then.
+
+## ONNX Runtime on one thread (ADR-0056, 2026-12-25)
+
+Before: commit `de1e559`. After: the same with one intra-op and one inter-op thread and spinning off. Both published for linux-arm64 (no emulation) and run side by side with `--cpus=0.1 --memory=512m` on the M1 Mac.
+
+| | Before | After |
+|---|---|---|
+| Container start to first 200 on `/health`, 3 runs | 22.9, 22.2, 23.0 s | 11.7, 12.5, 14.5 s |
+| Scoring the opening history (3,278 rows), first run | 6,587 ms | 1,201 ms |
+| Replay tick in three 15 s windows after start (target 750 ms) | 1,846, 1,400, 1,327 ms | 889, 785, 800 ms |
+| CPU per tick, same windows | 172, 140, 107 ms | 60, 43, 22 ms |
+| `/twin` opened to Live | 12.8 s | 2.9 s |
+| `/twin` open for 2 minutes: ms per tick | 1,163 | 803 |
+| longest gap between ticks | 4.2 s | 1.1 s |
+| "Stale" shown | never | never |
+| First and second PDF report | 29.1 s, 5.9 s | 5.4 s, 0.5 s |
+| Peak memory (cgroup) | 175 MiB | 159 MiB |
+
+`/twin` turns to "Stale" after 5 s without a tick, so the old build came close. The two `/twin` runs followed each other, the old build second.
+
+Without a CPU limit (3 starts each, all cores): first answer after 0.8 s for both; opening history 57.2, 38.0, 50.1 ms before and 44.3, 36.2, 39.9 ms after; model call for 20 engines p50 0.60 ms before and 0.57 ms after (48 and 40 ticks after one start).
+
+The image Render builds (linux/amd64, **emulated** on this Mac), one run after the change with the same limits: first 200 after 122.9 s (284.2 s before), 895 to 1,160 ms per tick (3,188 ms before), first PDF 28.4 s, second 2.7 s, peak memory 260 MiB.

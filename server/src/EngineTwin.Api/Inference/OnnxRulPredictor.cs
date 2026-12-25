@@ -1,6 +1,7 @@
 using EngineTwin.Core.Models;
 using EngineTwin.Core.Prediction;
 using Microsoft.ML.OnnxRuntime;
+using SessionOptions = Microsoft.ML.OnnxRuntime.SessionOptions; // ASP.NET Core has a class of the same name
 
 namespace EngineTwin.Api.Inference;
 
@@ -39,7 +40,8 @@ public sealed class OnnxRulPredictor : IRulPredictor, IDisposable
         _featureCount = spec.FeatureCount;
         _cap = spec.RulCap;
         ModelPath = modelPath;
-        _session = new InferenceSession(modelPath); // default CPU execution provider
+        using var options = SingleThreaded(); // read while the session is created, not kept by it
+        _session = new InferenceSession(modelPath, options); // default CPU execution provider
 
         try
         {
@@ -50,6 +52,20 @@ public sealed class OnnxRulPredictor : IRulPredictor, IDisposable
             _session.Dispose(); // do not leak the native session when validation fails
             throw;
         }
+    }
+
+    /// <summary>
+    /// The model runs on the calling thread alone (ADR-0056). By default ONNX Runtime keeps one worker thread per visible
+    /// core and lets them spin between calls, which costs far more CPU than scoring 20 engines once per tick, and uses
+    /// up a small hosting quota.
+    /// </summary>
+    private static SessionOptions SingleThreaded()
+    {
+        var options = new SessionOptions { IntraOpNumThreads = 1, InterOpNumThreads = 1 }; // 1 = no worker threads
+        // No effect without workers. Set so that raising a thread count later does not bring the spinning back.
+        options.AddSessionConfigEntry("session.intra_op.allow_spinning", "0");
+        options.AddSessionConfigEntry("session.inter_op.allow_spinning", "0");
+        return options;
     }
 
     private void ValidateSession()

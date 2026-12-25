@@ -43,7 +43,7 @@ Option A, and the image also contains the web app, so the Render address alone i
 ## Trade-offs we accept
 - The first visitor after a quiet spell waits. An open tab keeps the server awake, because its WebSocket messages count as traffic, and so uses up the free hours.
 - `appsettings.Production.json` fixes the address to `localhost:5080` for the Windows package, and that wins over `ASPNETCORE_HTTP_PORTS`. The image empties `Urls` to undo it.
-- **0.1 CPU is tight.** With that limit on a Mac, the first answer took 29 s without emulation and 284 s with it, and the replay ran at half speed or less ([measurements](../performance.md#docker-container-at-renders-free-size-adr-0055-2026-12-25)). Render's own figure is not known until it is deployed. If it is above 120 s, the first visitor gets the error screen instead of the page.
+- **0.1 CPU is tight.** With that limit on a Mac, the first answer took 29 s without emulation and 284 s with it, and the replay ran at half speed or less ([measurements](../performance.md#docker-container-at-renders-free-size-adr-0055-2026-12-25)). ADR-0056 then roughly halved the start and brought the tick close to its target. Render's own figure is not known until it is deployed. If it is above 120 s, the first visitor gets the error screen instead of the page.
 - The waking text speaks of free hosting even when the API was simply not started on a developer's computer.
 - The API is public and has no sign-in. Anyone who finds it can change the replay speed for every visitor. Nothing is stored and there is nothing private to read.
 - Restarts lose all state: the replay starts again from its opening fleet.
@@ -53,4 +53,4 @@ Option A, and the image also contains the web app, so the Render address alone i
 - The image contains the two NASA files. It is built by Render for this service and is not published to a registry.
 
 ## How we would revisit it
-Measure the first real cold start on Render. If it is near 120 s or the live feed lags, first limit ONNX Runtime to one thread without spinning, which is where the measurements point, and then consider a paid instance. If people report giving up during the wait, pay for an instance that does not sleep; nothing in the code changes. If the API gets anything worth protecting, add sign-in first. If NASA moves the download, host the verified files privately and change the address in `Dockerfile` and `release.yml`.
+Measure the first real cold start on Render. If it is near 120 s or the live feed lags, consider a paid instance; the cheap fix, one ONNX Runtime thread without spinning, is already in (ADR-0056). If people report giving up during the wait, pay for an instance that does not sleep; nothing in the code changes. If the API gets anything worth protecting, add sign-in first. If NASA moves the download, host the verified files privately and change the address in `Dockerfile` and `release.yml`.
