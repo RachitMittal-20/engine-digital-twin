@@ -124,7 +124,7 @@ Full keyboard use, screen-reader labels on the interactive engine parts, and eve
 
 <br>
 
-| | |
+| Area | What you get |
 |---|---|
 | **Health monitoring** | Live health and remaining-life figures for 20 engines, anomaly detection against each engine's own healthy baseline, and a heat map by engine part |
 | **3D digital twin** | Parts glow by health; switch between X-ray, faded and cutaway casings; click a part for its sensors and their trends |
@@ -383,7 +383,7 @@ Ideas for where this could go next, roughly in order of value.
 
 ## Documentation
 
-| | |
+| Document | What it covers |
 |---|---|
 | [Architecture](docs/architecture.md) | How the pieces connect |
 | [Decision records](docs/decisions/README.md) | 58 records, one per non-trivial choice |
