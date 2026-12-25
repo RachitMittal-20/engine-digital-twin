@@ -21,7 +21,7 @@ The simulation server is on a free plan that sleeps after 15 minutes without vis
 | **C#** | ASP.NET Core service and a pure C# [core library](server/src/EngineTwin.Core/) for features, health, anomalies, planning and troubleshooting, with unit and integration [tests](server/tests/EngineTwin.Tests/) |
 | **JavaScript** | React and TypeScript [web app](web/): dashboard and 3D twin |
 | **Deployed analytics solutions** | The model runs inside the C# service through ONNX Runtime, one batched call per tick, with its live latency on the dashboard; a self-contained Windows package built by a [release workflow](.github/workflows/release.yml); a [Docker image](Dockerfile) for hosting it |
-| **Equipment health monitoring** | Live health and remaining-life figures for 20 engines, sensor anomaly detection against each engine's own baseline, a heat map by engine part, the 3D twin and a one-page PDF report downloaded from each engine's page |
+| **Equipment health monitoring** | Live health and remaining-life figures for 20 engines, sensor anomaly detection against each engine's own baseline, a heat map by engine part, the 3D twin and a one-page PDF report to download from an engine's page or the twin |
 | **Maintenance scheduling** | A ranked service plan with dates and reasons, a 14-day timeline and CSV export |
 | **Guided troubleshooting** | A decision tree for each of seven parts; steps the sensor data can answer are answered, with the evidence |
 | **Dashboards** | Overview, Fleet, Engine and Maintenance pages that update live |

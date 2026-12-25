@@ -1,6 +1,6 @@
 // The 3D digital twin (route "/twin", step 9). One stylised turbofan whose seven parts glow by the live, indicative health of
 // the engine named in ?engine=id (ADR-0011, ADR-0042). Layout at lg, everything over one stage; it stacks below lg:
-//   Toolbar (engine, casing) top left | Component list left | Drawer of the chosen part right | Status strip bottom
+//   Toolbar (engine, its PDF report, casing) top left | Component list left | Drawer of the chosen part right | Status strip bottom
 // Data: the SignalR snapshot for health, cycle, RUL and status, tick by tick; the Engine page's REST poll (useEngineData)
 // for sensors, anomalies and shaft speeds. The URL is the only record of which engine is shown, so links and Back work.
 // The canvas stays mounted while the engine changes: a new WebGL context per engine would be slow and browsers cap them,
@@ -41,6 +41,8 @@ import { useIntro } from './twin/useIntro'
 const twinHref = (id: number) => `/twin?engine=${id}`
 const NO_SENSORS: SensorId[] = []
 const ignore = () => {} // the parts do not answer to the pointer while the opening shot plays
+/** From this width the whole toolbar fits beside the open drawer (measured, ADR-0057). */
+const ROOMY = '(min-width: 90rem)'
 /** How long a serviced engine keeps the stage, with its banner, before the page moves on (ADR-0045). */
 const FOLLOW_ON_MS = 4_000
 /** How long the page says why it shows another engine than the address asked for (ADR-0045). */
@@ -97,6 +99,7 @@ export function TwinPage() {
   const [selected, setSelected] = useState<ComponentId | null>(null) // open in the drawer
   const reduced = useReducedMotion() ?? false
   const wide = useMediaQuery(LG)
+  const roomy = useMediaQuery(ROOMY)
 
   // The casing opens with the lens, or faded where a moving lens is unwanted or too slow; a choice always wins (ADR-0048).
   const [chosen, setChosen] = useState<CasingMode | null>(null)
@@ -225,8 +228,9 @@ export function TwinPage() {
           <p aria-hidden className={cn('pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-pill bg-(--stage-scrim) px-3.5 py-1.5 text-label text-ink-1 ring-1 ring-inset ring-glass-border lg:bottom-auto lg:left-[calc(50%+9rem)] lg:top-24', idle && !open ? 'opacity-100 transition-opacity duration-700' : 'opacity-0 transition-opacity duration-300')}>
             Move over the engine to look inside
           </p>
+          {/* At lg below the toolbar's row, which reaches far to the right on a tablet. */}
           {casing === 'xray' && !idle && (
-            <p className={cn('pointer-events-none absolute bottom-3 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded-pill bg-(--stage-scrim) px-3 py-1 text-caption text-ink-2 pointer-coarse:block lg:bottom-auto lg:left-auto lg:right-4 lg:top-4 lg:translate-x-0', fade)}>
+            <p className={cn('pointer-events-none absolute bottom-3 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded-pill bg-(--stage-scrim) px-3 py-1 text-caption text-ink-2 pointer-coarse:block lg:bottom-auto lg:left-auto lg:right-4 lg:top-[6.25rem] lg:translate-x-0', fade)}>
               One finger moves the lens, two turn the engine
             </p>
           )}
@@ -257,7 +261,7 @@ export function TwinPage() {
             />
           )}
 
-          <TwinToolbar engines={engines} selected={id} departed={final} onEngine={show} casing={casing} onCasing={setChosen} className={cn(fade, 'lg:absolute lg:left-4 lg:top-4')} />
+          <TwinToolbar engines={engines} selected={id} departed={final} onEngine={show} reportFor={engine?.id ?? null} compact={open && wide && !roomy} casing={casing} onCasing={setChosen} className={cn(fade, 'lg:absolute lg:left-4 lg:top-4')} />
 
           {engine ? (
             <>
