@@ -58,7 +58,7 @@ This folder holds the architecture decision records (ADRs) for Engine Digital Tw
 | [0052](0052-hide-unbuilt-sections.md) | Take the unbuilt Reports and Settings sections out of the sidebar and router | Step 12 | Accepted |
 | [0053](0053-error-screen-inside-the-shell.md) | One error screen inside the shell for pages that fail to load or throw | Step 13 | Accepted |
 | [0054](0054-swap-fibers-deprecated-clock.md) | Swap React Three Fiber's deprecated `THREE.Clock` for one built on `THREE.Timer`, at build time | Step 13 | Accepted |
-| [0055](0055-deploy-web-on-vercel-api-on-render.md) | Deploy web on Vercel and API on Render: Docker image, API origin and CORS by configuration, a waking screen for cold starts | P14 | Accepted |
-| [0056](0056-single-threaded-onnx-runtime.md) | ONNX Runtime on one thread without spinning, so the replay keeps up on a small CPU quota | P14 | Accepted |
-| [0057](0057-report-download-on-the-twin-page.md) | The engine report on the twin page, next to the engine selector; icon only while the drawer leaves little room | P15 | Accepted |
+| [0055](0055-deploy-web-on-vercel-api-on-render.md) | Deploy web on Vercel and API on Render: Docker image, API origin and CORS by configuration, a waking screen for cold starts | Step 14 | Accepted |
+| [0056](0056-single-threaded-onnx-runtime.md) | ONNX Runtime on one thread without spinning, so the replay keeps up on a small CPU quota | Step 14 | Accepted |
+| [0057](0057-report-download-on-the-twin-page.md) | The engine report on the twin page, next to the engine selector; icon only while the drawer leaves little room | Step 15 | Accepted |
 | [0058](0058-pdf-dates-from-the-injected-clock.md) | PDF creation and modification dates come from the injected clock, so report bytes are repeatable under a fixed clock | Step 16 | Accepted |

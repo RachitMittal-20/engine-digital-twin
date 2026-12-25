@@ -17,7 +17,7 @@ using EngineTwin.Core.Troubleshooting;
 // Step 4 added the live part: the replay service, the SignalR hub at /hubs/fleet and the REST endpoints.
 // Step 5 adds guided troubleshooting (/api/troubleshoot) and the PDF report (/api/engines/{id}/report.pdf).
 // Step 11 lets the published package serve the built web app and open it in a browser (Hosting/, ADR-0051).
-// P14 lets a web app on another host call it: CORS by configuration (Hosting/CrossOrigin.cs, ADR-0055).
+// Step 14 lets a web app on another host call it: CORS by configuration (Hosting/CrossOrigin.cs, ADR-0055).
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
     Args = args,
