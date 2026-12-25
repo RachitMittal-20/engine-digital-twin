@@ -10,7 +10,7 @@ A health-monitoring demo for a fleet of turbofan engines. It replays NASA's **si
 
 ## Live demo
 
-_Not deployed yet._ <!-- TODO(owner): replace this line with the Vercel address, e.g. **<https://…vercel.app>** -->
+**<https://engine-digital-twin.vercel.app>** (web on Vercel; API on Render at <https://engine-digital-twin.onrender.com>, which also serves the whole app on its own)
 
 The simulation server is on a free plan that sleeps after 15 minutes without visitors. The first page load then shows a "Starting the simulation server…" screen for up to a minute. How it is deployed: [docs/RUNNING.md](docs/RUNNING.md#deploy).
 
