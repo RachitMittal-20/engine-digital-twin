@@ -73,7 +73,7 @@ export function waitForServer({ probe, onWaking }: WaitOptions): Promise<boolean
   })
 }
 
-/** What pages/ServerGate.tsx shows. Live data proves that the server is up, whatever the health checks say. */
+/** What pages/ServerGate.tsx shows. Live data proves that the server is up, whatever the pings say. */
 export function gateView(phase: ServerPhase, hasLiveData: boolean): 'page' | 'waking' | 'failed' {
   if (hasLiveData || phase === 'checking' || phase === 'ready') return 'page'
   return phase

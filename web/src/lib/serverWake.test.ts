@@ -76,7 +76,7 @@ describe('waitForServer', () => {
     expect(signals[1]!.aborted).toBe(true)
   })
 
-  it('counts an answer that is not the health check as no answer', async () => {
+  it('counts an answer that is not the ping answer as no answer', async () => {
     const { seen } = wait(() => Promise.resolve(false))
     await vi.advanceTimersByTimeAsync(POLL_MS)
     expect(seen).toMatchObject({ probes: 2, waking: 1, result: undefined })
@@ -120,9 +120,9 @@ describe('texts', () => {
   })
 
   it('ends on the "This page did not load" screen', () => {
-    const text = describeRouteError(new ServerAsleepError('https://example.onrender.com/health'))
+    const text = describeRouteError(new ServerAsleepError('https://example.onrender.com/api/ping'))
     expect(text.title).toBe('This page did not load')
     expect(text.description).toContain('did not start')
-    expect(text.detail).toBe('No answer from https://example.onrender.com/health in 120 s')
+    expect(text.detail).toBe('No answer from https://example.onrender.com/api/ping in 120 s')
   })
 })

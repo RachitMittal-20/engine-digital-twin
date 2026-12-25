@@ -122,7 +122,8 @@ if (app.Environment.IsDevelopment())
         app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
 }
 
-// GET /health: liveness plus a summary of the loaded model and component map. Checked by HealthEndpointTests.
+// GET /health: liveness plus a summary of the loaded model and component map, for Render's health check, the release
+// smoke test and tools/perf. Checked by HealthEndpointTests.
 app.MapGet("/health", (FeatureSpec s, FeatureBuilder fb, ComponentMap map) => Results.Ok(new
 {
     status = "ok",
@@ -133,6 +134,10 @@ app.MapGet("/health", (FeatureSpec s, FeatureBuilder fb, ComponentMap map) => Re
     rulCap = s.RulCap,
     components = map.Components.Count,
 })).WithTags("Health");
+
+// GET /api/ping: the same "is this the API" answer for the web app's waking screen (checkPing in web/src/api/client.ts).
+// Apart from /health because ad and tracker blockers refuse a cross-origin request to onrender.com/health (ADR-0055).
+app.MapGet("/api/ping", () => Results.Ok(new { status = "ok" })).WithTags("Health");
 
 app.MapFleetApi();                                                  // /api/... (Endpoints/FleetEndpoints.cs)
 app.MapTroubleshootApi();                                           // /api/troubleshoot/... (Endpoints/TroubleshootEndpoints.cs)

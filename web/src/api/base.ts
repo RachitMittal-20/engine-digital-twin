@@ -15,5 +15,5 @@ export const apiUrl = (path: string): string => API_BASE + path
 /** The SignalR hub. Used by state/fleetStore.ts. */
 export const HUB_URL = apiUrl('/hubs/fleet')
 
-/** Answers when the server is up. Used by checkHealth (client.ts) for the waking screen. */
-export const HEALTH_URL = apiUrl('/health')
+/** Answers when the server is up. Used by checkPing (client.ts) for the waking screen. Not /health: blockers stop it. */
+export const PING_URL = apiUrl('/api/ping')

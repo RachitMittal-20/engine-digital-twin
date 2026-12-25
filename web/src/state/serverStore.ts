@@ -2,7 +2,7 @@
 // server has answered, the live connection reports every later interruption (LiveIndicator).
 // Started once by main.tsx (watchServerStart); read by pages/ServerGate.tsx and components/LiveIndicator.tsx.
 import { create } from 'zustand'
-import { checkHealth } from '../api/client'
+import { checkPing } from '../api/client'
 import { waitForServer, type ServerPhase } from '../lib/serverWake'
 import { reconnectNow } from './fleetStore'
 
@@ -14,11 +14,11 @@ interface ServerStore {
 
 export const useServerStore = create<ServerStore>()(() => ({ phase: 'checking', startedAt: Date.now() }))
 
-/** Asks /health until it answers or 120 s have passed. Called once by main.tsx. */
+/** Asks /api/ping until it answers or 120 s have passed. Called once by main.tsx. */
 export async function watchServerStart(): Promise<void> {
   useServerStore.setState({ phase: 'checking', startedAt: Date.now() })
   const answered = await waitForServer({
-    probe: checkHealth,
+    probe: checkPing,
     onWaking: () => useServerStore.setState({ phase: 'waking' }),
   })
   useServerStore.setState({ phase: answered ? 'ready' : 'failed' })

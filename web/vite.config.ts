@@ -46,11 +46,8 @@ export default defineConfig({
     port: 5173,
     strictPort: true, // the API's dev CORS list names 5173 (ADR-0020); fail loudly instead of drifting to 5174
     proxy: {
-      // REST endpoints (src/api/client.ts). Same-origin in the browser, so no CORS is involved in dev.
+      // REST endpoints and the first-load ping (src/api/client.ts). Same-origin in the browser, so no CORS is involved in dev.
       '/api': { target: apiTarget, changeOrigin: true },
-      // Asked on the first load to see whether the server is up (src/state/serverStore.ts). Without this line Vite would
-      // answer it with index.html.
-      '/health': { target: apiTarget, changeOrigin: true },
       // SignalR hub (src/state/fleetStore.ts). ws: true forwards the WebSocket upgrade.
       '/hubs': { target: apiTarget, changeOrigin: true, ws: true },
     },

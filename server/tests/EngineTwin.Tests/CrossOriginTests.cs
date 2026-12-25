@@ -38,7 +38,8 @@ public sealed class CrossOriginTests(FleetApiFactory factory) : IClassFixture<Fl
     [Theory]
     [InlineData(Allowed, "/api/fleet")]
     [InlineData(AlsoAllowed, "/api/fleet")]
-    [InlineData(Allowed, "/health")] // polled by the web app's waking screen
+    [InlineData(Allowed, "/api/ping")] // polled by the web app's waking screen
+    [InlineData(Allowed, "/health")]
     public async Task An_allowed_origin_gets_the_cors_headers(string origin, string path)
     {
         await using var app = Production(Allowed, AlsoAllowed + "/"); // as pasted from an address bar

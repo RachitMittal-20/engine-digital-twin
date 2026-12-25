@@ -15,7 +15,7 @@ import type {
   SpeedResult,
   TroubleshootSession,
 } from './types'
-import { API_BASE, HEALTH_URL, apiUrl } from './base'
+import { API_BASE, PING_URL, apiUrl } from './base'
 
 /** A non-2xx answer. `message` is the server's text (minimal API endpoints return plain strings or ProblemDetails). */
 export class ApiError extends Error {
@@ -114,11 +114,12 @@ export const reportUrl = (engineId: number) => apiUrl(`/api/engines/${engineId}/
 export const reportTarget = API_BASE ? '_blank' : undefined
 
 /**
- * GET /health: is the server up? Reads the answer, because a static host may return the web page with status 200 for an
- * address it does not know. Rejects when nothing answers. Asked by state/serverStore.ts on the first load.
+ * GET /api/ping: is the server up? Reads the answer, because a static host may return the web page with status 200 for an
+ * address it does not know. Rejects when nothing answers. Asked by state/serverStore.ts on the first load. Not /health,
+ * which ad and tracker blockers refuse across origins (ADR-0055).
  */
-export async function checkHealth(signal?: AbortSignal): Promise<boolean> {
-  const response = await fetch(HEALTH_URL, { signal, cache: 'no-store' })
+export async function checkPing(signal?: AbortSignal): Promise<boolean> {
+  const response = await fetch(PING_URL, { signal, cache: 'no-store' })
   if (!response.ok) return false
   const body = (await response.json().catch(() => null)) as { status?: unknown } | null
   return body?.status === 'ok'

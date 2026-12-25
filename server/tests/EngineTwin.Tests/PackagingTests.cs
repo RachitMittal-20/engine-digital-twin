@@ -71,6 +71,7 @@ public sealed class PackagingTests : IClassFixture<FleetApiFactory>, IDisposable
 
     [Theory]
     [InlineData("/api/fleet")]
+    [InlineData("/api/ping")]
     [InlineData("/health")]
     public async Task The_api_still_answers(string path)
     {

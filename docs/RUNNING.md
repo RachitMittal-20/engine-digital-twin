@@ -138,7 +138,8 @@ Use `Cors__AllowedOrigins__1`, `__2` and so on for more, such as a custom domain
 | What you see | Likely cause |
 |---|---|
 | "Starting the simulation server…" for up to a minute | Normal after 15 minutes without visitors |
-| The same, then "This page did not load" after two minutes | Open the Render address and `/health` there. If both work, `VITE_API_BASE` or `Cors__AllowedOrigins__0` is missing or wrong; the browser console names the blocked origin. |
+| The same, then "This page did not load" after two minutes | Open the Render address and `/api/ping` there, which should show `{"status":"ok"}`. If both work, `VITE_API_BASE` or `Cors__AllowedOrigins__0` is missing or wrong; the browser console names the blocked origin. |
+| `net::ERR_BLOCKED_BY_CLIENT` in the browser console | An ad or tracker blocker refused that request. `/health` is on a common list for `onrender.com`, so the web app asks `/api/ping` instead. If a request under `/api` or `/hubs` is blocked, allow the site in the blocker. |
 
 ### Try the image on your computer
 
